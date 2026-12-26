@@ -1,0 +1,37 @@
+export type Input = {
+  Model: string;
+  Prompt: string;
+  Format: string;
+  Refs: number[];
+};
+export type Take = {
+  ID: string;
+  Input: Input;
+  File: string;
+  Cost: number;
+  Due: number;
+  Failed: boolean;
+};
+export type Shot = { ID: string; Selected: string; Takes: Take[] };
+export type Episode = { ID: string; Name: string; Shots: Shot[] };
+export type Project = { ID: string; Name: string; Episodes: Episode[] };
+export type ResponseData = {
+  User: string;
+  Users: string[];
+  ID: string;
+  Models: { ID: string; Name: string; Kind: string; Price: number }[];
+  State: {
+    Revision: number;
+    Projects: Project[];
+    Available: number;
+    Reserved: number;
+    Ledger: { Reason: string; Available: number; Reserved: number }[];
+  };
+};
+
+export type Command =
+  | { Action: "login"; Email: string; Code: string }
+  | { Action: "project" | "episode"; Name: string; Parent: string }
+  | { Action: "shot"; Parent: string }
+  | { Action: "run"; Parent: string; Input: Input }
+  | { Action: "select"; Parent: string; Take: string };

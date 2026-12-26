@@ -1,0 +1,426 @@
+/* Главная */
+.home {
+  min-height: 100dvh;
+  background: #0b0b0d;
+  padding: 0 20px 50px;
+}
+.home header {
+  padding: 0 4px;
+  border: none;
+  height: 76px;
+}
+.home .brand {
+  padding: 0;
+}
+.home .right {
+  gap: 10px;
+}
+.home .demo {
+  order: -1;
+  border: none;
+}
+.home .avatar {
+  background: linear-gradient(130deg, #9876ff, #e383bb);
+  color: white;
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+}
+.homeHelp,
+.home .balance,
+.rail nav,
+.quick button,
+.intro {
+  background: linear-gradient(145deg, #1d1d21, #121215);
+  border: 1px solid #303034;
+  box-shadow:
+    inset 0 1px #ffffff0f,
+    0 6px 16px #0002;
+}
+.homeHelp {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+}
+.home .balance {
+  height: 40px;
+  padding-inline: 14px;
+}
+.home .balance svg:last-child {
+  display: none;
+}
+.hub {
+  display: grid;
+  grid-template-columns: clamp(255px, 18vw, 290px) minmax(0, 1fr);
+  gap: clamp(26px, 4vw, 82px);
+  padding-right: clamp(10px, 3vw, 60px);
+  max-width: 1750px;
+  margin: auto;
+}
+.rail {
+  background: none;
+  border: none;
+  overflow: visible;
+  padding: 0;
+  min-width: 0;
+}
+.rail nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 10px;
+  gap: 4px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #19191c, #101013);
+}
+.rail nav button {
+  justify-content: start;
+  padding: 0 7px;
+  min-height: 44px;
+  font-size: 13px;
+  border-radius: 12px;
+  color: #c7c7cd;
+  gap: 6px;
+}
+.rail nav button:nth-child(odd) {
+  grid-column: 1;
+}
+.rail nav button:hover,
+.rail nav [aria-current],
+.rail .episode[aria-pressed="true"] {
+  background: #ffffff09;
+  color: var(--green);
+}
+.rail .heading {
+  margin: 24px 8px 8px;
+}
+.rail .heading button {
+  width: 36px;
+  height: 36px;
+}
+.rail .episode svg:last-child {
+  margin-left: auto;
+}
+.rail p {
+  text-align: center;
+  padding: 24px;
+  border: 1px dashed #36363a;
+  border-radius: 16px;
+}
+.home main {
+  overflow: visible;
+  padding-top: 12px;
+}
+.banners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.spotlight {
+  min-height: clamp(248px, 18.5vw, 348px);
+  display: flex;
+  align-items: end;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: clamp(20px, 2vw, 34px);
+  background: #19262d;
+}
+.spotlight:only-child {
+  grid-column: 1/-1;
+  min-height: 360px;
+}
+.poster,
+.spotlight::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 58% 38%;
+}
+.spotlight::after {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #03060bb3, transparent 85%),
+    linear-gradient(0deg, #05080cbc, transparent 80%);
+  box-shadow: inset 0 0 0 1px #ffffff26;
+  border-radius: inherit;
+}
+.launch .poster {
+  object-position: 76% 32%;
+}
+.launch::after {
+  background:
+    linear-gradient(90deg, #280d04aa, transparent 90%),
+    linear-gradient(0deg, #2c090580, transparent 65%);
+}
+.featureCopy {
+  min-width: 0;
+  width: 100%;
+}
+.eyebrow {
+  color: var(--green);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+.launch .eyebrow {
+  color: #ffd39e;
+}
+.featureCopy h1,
+.featureCopy h2 {
+  margin: 12px 0 6px;
+  font-size: clamp(29px, 2.4vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.featureCopy p,
+.metadata {
+  font-size: 15px;
+  line-height: 22px;
+  color: #eee;
+  margin: 0;
+  white-space: nowrap;
+}
+.metadata i {
+  width: 4px;
+  height: 4px;
+  background: #ddd;
+  border-radius: 50%;
+  flex: none;
+}
+.metadata span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.featureCopy .primary {
+  margin-top: 24px;
+  border-radius: 24px;
+}
+.launch .primary {
+  background: #fff1df;
+}
+.launch .primary:hover {
+  background: white;
+}
+.paging {
+  position: absolute;
+  right: 18px;
+  bottom: clamp(20px, 2vw, 34px);
+  gap: 6px;
+}
+.paging button,
+.still small {
+  background: #11121680;
+  border: 1px solid #ffffff3d;
+}
+.paging button {
+  height: 42px;
+  width: 42px;
+  border-radius: 50%;
+}
+.startHeading {
+  margin: 26px 0 16px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.quick button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: start;
+  text-align: left;
+  border-radius: 20px;
+  padding: 18px;
+  gap: 6px;
+  background: linear-gradient(130deg, #212123, #19191c);
+}
+.quick span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #ffffff0d;
+  border: 1px solid #ffffff10;
+  margin-bottom: 8px;
+  color: var(--green);
+}
+.quick button:nth-child(2) span {
+  color: #bda8ff;
+}
+.quick button:nth-child(3) span {
+  color: #ffb188;
+}
+.quick span svg {
+  width: 22px;
+  height: 22px;
+}
+.quick small {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #aaaab1;
+}
+.quick b {
+  font-size: 17px;
+}
+.quick button > svg {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  color: #999;
+}
+.quick button:hover,
+.homeHelp:hover {
+  border-color: #656569;
+}
+.intro {
+  margin-top: 20px;
+  align-self: start;
+  padding: 16px;
+  border-radius: 16px;
+}
+@media (min-width: 1101px) and (max-width: 1280px) {
+  .hub {
+    gap: 24px;
+    padding-right: 0;
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .hub {
+    display: block;
+    padding: 0;
+  }
+  .home main {
+    padding: 0;
+  }
+  .switch {
+    align-self: start;
+    min-height: 44px;
+    margin-bottom: 8px;
+  }
+  .home header {
+    height: 60px;
+    min-height: 60px;
+    padding: 0;
+  }
+}
+@media (max-width: 760px) {
+  .home {
+    padding: 0 14px 30px;
+  }
+  .home .brand {
+    height: 60px;
+    min-height: 60px;
+    font-size: 20px;
+    gap: 5px;
+  }
+  .home .brand svg {
+    width: 28px;
+  }
+  .home .right {
+    gap: 6px;
+  }
+  .home .balance {
+    padding: 0 10px;
+  }
+  .home .avatar,
+  .homeHelp {
+    width: 34px;
+    height: 36px;
+  }
+  .home header {
+    gap: 6px;
+  }
+  .switch {
+    font-size: 14px;
+  }
+  .banners,
+  .quick,
+  .episodeCards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .spotlight {
+    min-height: 230px;
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .launch:not(:only-child) {
+    min-height: 132px;
+  }
+  .launch:not(:only-child) .eyebrow,
+  .launch:not(:only-child) p {
+    display: none;
+  }
+  .launch:not(:only-child) h2 {
+    font-size: 22px;
+    margin: 0;
+  }
+  .featureCopy .primary {
+    margin-top: 16px;
+    padding: 12px 16px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .paging {
+    right: 14px;
+    bottom: 18px;
+  }
+  .startHeading,
+  .episodeHeading {
+    margin: 22px 0 12px;
+  }
+  .startHeading,
+  .episodeHeading h2 {
+    font-size: 20px;
+  }
+  .quick button {
+    display: grid;
+    grid-template-columns: 44px 1fr 18px;
+    column-gap: 12px;
+    row-gap: 3px;
+    padding: 14px;
+    align-items: center;
+    border-radius: 16px;
+  }
+  .quick span {
+    grid-row: 1/3;
+    margin: 0;
+  }
+  .quick button > svg {
+    position: static;
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .quick small {
+    font-size: 13px;
+  }
+  .quick b {
+    font-size: 16px;
+  }
+  .episodeHeading button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .episodeCards .spread {
+    font-size: 16px;
+    margin: 10px 2px;
+  }
+}

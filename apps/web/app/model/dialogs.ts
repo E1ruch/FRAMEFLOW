@@ -1,0 +1,14 @@
+export const dialogTitles = {
+  menu: "Меню",
+  projects: "Мои сериалы",
+  project: "Новый сериал",
+  episode: "Новая серия",
+  library: "Материалы",
+  models: "Выбор модели",
+  format: "Формат видео",
+  takes: "История дублей",
+  wallet: "Баланс",
+  login: "Тестовый профиль",
+  help: "Как работает демо",
+} as const;
+export type DialogName = keyof typeof dialogTitles;

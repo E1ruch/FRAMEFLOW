@@ -1,0 +1,67 @@
+@keyframes enter-panel {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer,
+  dialog[open] {
+    animation: enter-panel 0.2s ease-out;
+  }
+  dialog[open]::backdrop,
+  .media,
+  .placeholder,
+  .status {
+    animation: reveal 0.18s ease-out;
+  }
+  .strip img,
+  .grid img {
+    transition:
+      opacity 0.16s,
+      transform 0.24s ease-out;
+  }
+  .strip button {
+    transition:
+      outline-color 0.18s,
+      background 0.16s,
+      scale 0.16s;
+  }
+  button:not(:disabled):active,
+  .overlay a:active {
+    scale: 0.975;
+  }
+  @media (hover: hover) {
+    .strip button:hover img,
+    .grid button:hover img {
+      transform: scale(1.045);
+    }
+    .primary:not(:disabled):hover {
+      box-shadow: 0 3px 18px #b6fa6321;
+    }
+    .play:hover {
+      scale: 1.04;
+      transform-origin: 0 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

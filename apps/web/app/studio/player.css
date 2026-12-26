@@ -1,0 +1,240 @@
+.canvas {
+  width: min(94%, 1140px);
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 0 26px;
+  gap: 18px;
+  min-height: 660px;
+}
+.hero {
+  background: #08090b;
+  position: relative;
+  overflow: hidden;
+  border-radius: 25px;
+  flex: 1;
+  isolation: isolate;
+  border: 1px solid var(--edge);
+}
+.media {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 43%;
+  cursor: pointer;
+}
+.media.tall,
+.media:fullscreen {
+  object-fit: contain;
+}
+.hero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#0006, transparent 23%, transparent 68%, #000b);
+}
+.overlay,
+.controls {
+  position: absolute;
+  left: 19px;
+  right: 19px;
+  z-index: 2;
+}
+.overlay {
+  top: 17px;
+  justify-content: space-between;
+}
+.overlay button,
+.overlay a,
+.play,
+.status {
+  border: 1px solid #ffffff32;
+  background: #0c0e1299;
+  backdrop-filter: blur(14px);
+  border-radius: 15px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.overlay svg {
+  width: 16px;
+  height: 16px;
+}
+.play,
+.status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.play {
+  height: 62px;
+  width: 62px;
+  border-radius: 50%;
+  padding-left: 17px;
+  background: #17171b66;
+  color: white;
+}
+.play:hover {
+  background: #17171ba8;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #131418;
+  z-index: 2;
+}
+.controls {
+  bottom: 16px;
+  gap: 15px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.controls small {
+  font-size: inherit;
+  color: #ccc;
+}
+.controls span {
+  white-space: nowrap;
+}
+.controls input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--green);
+  height: 4px;
+  cursor: pointer;
+}
+.strip {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.strip button {
+  flex: 1 0 90px;
+  max-width: 145px;
+  height: clamp(62px, 8.5vh, 84px);
+  position: relative;
+  border-radius: 15px;
+  background: #1a1b20;
+  overflow: hidden;
+}
+.strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.76;
+}
+.strip button:hover img,
+.strip .active img {
+  opacity: 1;
+}
+.strip span {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  color: white;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: #08090bac;
+  font-weight: 600;
+}
+.strip .active,
+.grid .active {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.strip .active span {
+  color: #111;
+  background: var(--green);
+}
+.strip .add {
+  background: #16171a;
+  border: 1px dashed #484a53;
+  color: var(--sub);
+}
+.strip .spin {
+  position: absolute;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .hero {
+    max-height: 56vw;
+  }
+  .media {
+    object-fit: contain;
+  }
+}
+@media (max-width: 760px) {
+  .canvas {
+    width: calc(100% - 24px);
+    padding: 12px 0 max(16px, env(safe-area-inset-bottom));
+    min-height: auto;
+    gap: 12px;
+    flex: none;
+  }
+  .hero {
+    flex: none;
+    height: clamp(218px, 33svh, 390px);
+    border-radius: 18px;
+  }
+  .media {
+    object-fit: contain;
+  }
+  .overlay,
+  .controls {
+    left: 8px;
+    right: 8px;
+  }
+  .overlay {
+    top: 8px;
+  }
+  .overlay button,
+  .overlay a {
+    font-size: 12px;
+    padding: 8px 10px;
+    min-height: 38px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  .controls {
+    bottom: 2px;
+    gap: 6px;
+  }
+  .controls button,
+  .mobile,
+  .spread > button:not(.primary),
+  .heading button {
+    min-height: 40px;
+    min-width: 36px;
+  }
+  .controls input {
+    height: 28px;
+  }
+  .strip {
+    gap: 8px;
+    scroll-snap-type: x proximity;
+    scroll-padding: 3px;
+  }
+  .strip button {
+    height: 56px;
+    flex: 0 0 84px;
+    border-radius: 12px;
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 760px) {
+  .placeholder audio {
+    max-width: 90%;
+  }
+  .status {
+    width: max-content;
+    max-width: 90%;
+  }
+}

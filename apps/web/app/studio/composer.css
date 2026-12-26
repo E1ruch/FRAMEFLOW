@@ -1,0 +1,124 @@
+.composer {
+  border: 1px solid #34353d;
+  background: #191a1f;
+  border-radius: 25px;
+  padding: 14px 18px 17px;
+  box-shadow: 0 6px 24px #0002;
+}
+.inputrow {
+  display: flex;
+  gap: 9px;
+  overflow: auto;
+  padding: 15px 3px;
+}
+textarea {
+  background: none;
+  border: none;
+  resize: none;
+  flex: 1;
+  min-width: 180px;
+  font-size: 15px;
+  line-height: 1.5;
+  height: 54px;
+  padding: 2px 6px;
+}
+.thumb {
+  position: relative;
+  flex-shrink: 0;
+}
+.thumb img {
+  width: 51px;
+  height: 51px;
+  object-fit: cover;
+  border-radius: 13px;
+}
+.thumb svg {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: #111b;
+  border-radius: 8px;
+}
+.actions {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .composer {
+    padding: 10px;
+    border-radius: 18px;
+  }
+  .composer .spread {
+    gap: 2px;
+  }
+  .modes {
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .modes button {
+    padding: 0 8px;
+    min-height: 40px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .modes svg {
+    display: none;
+  }
+  .inputrow {
+    padding: 10px 3px;
+    flex-wrap: wrap;
+  }
+  .thumb img {
+    width: 44px;
+    height: 44px;
+  }
+  textarea {
+    height: 100px;
+    font-size: 16px;
+    flex-basis: 100%;
+  }
+  .actions {
+    gap: 6px;
+    padding-top: 10px;
+  }
+  .actions button {
+    font-size: 13px;
+    gap: 5px;
+    padding: 8px;
+    min-height: 44px;
+    flex: auto;
+  }
+  .actions .primary {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 15px;
+    min-height: 48px;
+  }
+}
+@media (max-width: 500px) {
+  .actions button[aria-label="Материалы"] span,
+  .actions button:not(.primary) svg:first-child:not(:only-of-type) {
+    display: none;
+  }
+  .actions button[aria-label="Материалы"] {
+    order: 1;
+    flex: 0 0 44px;
+  }
+  .actions .primary {
+    order: 2;
+  }
+}
+@media (max-width: 374px) {
+  .modes button {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .balance svg:last-child {
+    display: none;
+  }
+  .actions button {
+    font-size: 12px;
+    padding: 5px;
+  }
+}
