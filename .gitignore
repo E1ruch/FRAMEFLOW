@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.local/
+node_modules/
+.next/
+*.tsbuildinfo
+.DS_Store
+
+apps/web/next-env.d.ts
