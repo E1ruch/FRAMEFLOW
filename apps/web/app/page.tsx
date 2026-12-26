@@ -1,7 +1,11 @@
 "use client";
+import shell from "./shared/shell.module.css";
+import homeStyles from "./home/home.module.css";
+import { Button, Spinner, cx } from "./ui";
+
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
+
 import { useStudioQuery } from "./model/api";
 import { WorkspaceProvider, useWorkspace } from "./model/workspace";
 import { Studio } from "./studio/Studio";
@@ -20,11 +24,11 @@ function Session() {
   const q = useStudioQuery();
   if (!q.data)
     return (
-      <div className="empty">
+      <div className={shell.empty}>
         {q.isError ? (
-          <button onClick={() => q.refetch()}>Нет связи. Повторить</button>
+          <Button onClick={() => q.refetch()}>Нет связи. Повторить</Button>
         ) : (
-          <LoaderCircle aria-label="Загрузка" className="spin" />
+          <Spinner />
         )}
       </div>
     );
@@ -40,7 +44,9 @@ function Workspace() {
     navigation: { inStudio, modal },
   } = useWorkspace();
   return (
-    <div className={inStudio ? "workspace" : "home"}>
+    <div
+      className={inStudio ? shell.workspace : cx(shell.home, homeStyles.home)}
+    >
       {inStudio ? <Studio /> : <Home />}
       {modal && <Dialogs name={modal} />}
     </div>

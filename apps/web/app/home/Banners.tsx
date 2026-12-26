@@ -1,3 +1,6 @@
+import layout from "../ui/layout.module.css";
+import styles from "./home.module.css";
+import { Button, cx } from "../ui";
 import {
   Clapperboard,
   ChevronRight,
@@ -24,27 +27,36 @@ export function Banners() {
   } = useWorkspace();
   const poster = featured && cover(selectedTake(featured));
   return (
-    <div className="banners">
+    <div className={styles.banners}>
       {project && (
-        <section className="spotlight" aria-label="Просмотр кадров">
+        <section className={styles.spotlight} aria-label="Просмотр кадров">
           {poster && (
-            <img className="poster" key={featured.ID} src={poster} alt="" />
+            <img
+              className={styles.poster}
+              key={featured.ID}
+              src={poster}
+              alt=""
+            />
           )}
-          <div className="featureCopy">
-            <div className="row eyebrow">
+          <div className={styles.featureCopy}>
+            <div className={cx(layout.row, styles.eyebrow)}>
               <Clapperboard />В работе
             </div>
             <h1 title={project.Name}>{project.Name}</h1>
-            <div className="row metadata" aria-live="polite">
+            <div className={cx(layout.row, styles.metadata)} aria-live="polite">
               <span>{episode.Name}</span> <i /> Кадр {num(featuredIndex + 1)}
             </div>
-            <button className="primary" onClick={() => openStudio()}>
+            <Button
+              variant="primary"
+              className={styles.cta}
+              onClick={() => openStudio()}
+            >
               {slide ? "Открыть кадр" : "Продолжить"} <ArrowRight />
-            </button>
+            </Button>
           </div>
           {episode.Shots.length > 1 && (
-            <div className="row paging">
-              <button
+            <div className={cx(layout.row, styles.paging)}>
+              <Button
                 aria-label="Предыдущий кадр"
                 onClick={() =>
                   setSlide(
@@ -53,30 +65,34 @@ export function Banners() {
                 }
               >
                 <ChevronLeft />
-              </button>
-              <button
+              </Button>
+              <Button
                 aria-label="Следующий кадр"
                 onClick={() => setSlide((slide + 1) % episode.Shots.length)}
               >
                 <ChevronRight />
-              </button>
+              </Button>
             </div>
           )}
         </section>
       )}
-      <section className="spotlight launch">
-        <img className="poster" src="/orbit.webp" alt="" />
-        <div className="featureCopy">
-          <div className="row eyebrow">
+      <section className={cx(styles.spotlight, styles.launch)}>
+        <img className={styles.poster} src="/orbit.webp" alt="" />
+        <div className={styles.featureCopy}>
+          <div className={cx(layout.row, styles.eyebrow)}>
             <Sparkles />
             Новый проект
           </div>
           {project ? <h2>Новая история</h2> : <h1>Ваш первый сериал</h1>}
           <p>Начните с названия</p>
-          <button className="primary" onClick={() => open("project")}>
+          <Button
+            variant="primary"
+            className={styles.cta}
+            onClick={() => open("project")}
+          >
             <Plus />
             Создать сериал
-          </button>
+          </Button>
         </div>
       </section>
     </div>

@@ -1,7 +1,9 @@
+import { Camera } from "./Camera";
+import { Modal } from "../ui";
 import { type ComponentType } from "react";
 import { dialogTitles, type DialogName } from "../model/dialogs";
 import { useWorkspace } from "../model/workspace";
-import { Modal } from "../shared/Modal";
+
 import { ErrorNotice } from "../shared/Chrome";
 import { Navigation } from "../studio/Navigation";
 import { ProjectPicker, CreateForm } from "./Projects";
@@ -16,6 +18,7 @@ const panels = {
   project: CreateForm,
   episode: CreateForm,
   models: ModelPicker,
+  camera: Camera,
   format: FormatPicker,
   library: Library,
   takes: Takes,

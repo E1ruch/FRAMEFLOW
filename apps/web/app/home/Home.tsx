@@ -1,3 +1,6 @@
+import shell from "../shared/shell.module.css";
+import styles from "./home.module.css";
+import { Button, cx } from "../ui";
 import { ChevronDown, ArrowRight, CircleHelp, FolderOpen } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
@@ -12,26 +15,29 @@ export function Home() {
   } = useWorkspace();
   return (
     <>
-      <header>
+      <header className={shell.header}>
         <Brand />
         <Account />
-        <button
-          className="homeHelp"
+        <Button
+          className={styles.homeHelp}
           aria-label="Как работает демо"
           onClick={() => open("help")}
         >
           <CircleHelp />
-        </button>
+        </Button>
       </header>
-      <div className="hub">
+      <div className={styles.hub}>
         <ProjectRail />
-        <main>
+        <main className={shell.main}>
           {!modal && <ErrorNotice />}
-          <button className="mobile switch" onClick={() => open("projects")}>
+          <Button
+            className={cx(shell.mobile, styles.switch)}
+            onClick={() => open("projects")}
+          >
             <FolderOpen />
             Мои сериалы
             <ChevronDown />
-          </button>
+          </Button>
           <Banners />
           {project ? (
             <>
@@ -39,11 +45,11 @@ export function Home() {
               <EpisodeList />
             </>
           ) : (
-            <button className="intro" onClick={() => open("help")}>
+            <Button className={styles.intro} onClick={() => open("help")}>
               <CircleHelp />
               Как создать первый кадр?
               <ArrowRight />
-            </button>
+            </Button>
           )}
         </main>
       </div>

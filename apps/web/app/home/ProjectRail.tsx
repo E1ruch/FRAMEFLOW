@@ -1,3 +1,6 @@
+import shell from "../shared/shell.module.css";
+import styles from "./home.module.css";
+import { Button, cx } from "../ui";
 import { Clapperboard, Plus, Layers, Check, History, Film } from "lucide-react";
 import { selectedTake, cover } from "../model/media";
 
@@ -8,50 +11,50 @@ export function ProjectRail() {
     navigation: { open, projects, project, goHome, selectProject, openStudio },
   } = useWorkspace();
   return (
-    <aside className="rail">
+    <aside className={cx(shell.aside, shell.rail, styles.rail)}>
       <nav aria-label="Разделы">
-        <button aria-current="page" onClick={goHome}>
+        <Button aria-current="page" onClick={goHome}>
           <Clapperboard />
           Главная
-        </button>
+        </Button>
         {project && (
-          <button onClick={() => openStudio()}>
+          <Button onClick={() => openStudio()}>
             <Film />
             Студия
-          </button>
+          </Button>
         )}
         {project && (
-          <button onClick={() => openStudio("library")}>
+          <Button onClick={() => openStudio("library")}>
             <Layers />
             Материалы
-          </button>
+          </Button>
         )}
         {project && (
-          <button onClick={() => openStudio("takes")}>
+          <Button onClick={() => openStudio("takes")}>
             <History />
             Дубли
-          </button>
+          </Button>
         )}
       </nav>
-      <div className="heading">
+      <div className={shell.heading}>
         Мои сериалы
-        <button aria-label="Новый сериал" onClick={() => open("project")}>
+        <Button aria-label="Новый сериал" onClick={() => open("project")}>
           <Plus />
-        </button>
+        </Button>
       </div>
       {projects.map((x) => {
         const src = cover(selectedTake(x.Episodes[0].Shots[0]));
         return (
-          <button
+          <Button
             key={x.ID}
-            className="episode"
+            className={shell.episode}
             aria-pressed={x === project}
             onClick={() => selectProject(x)}
           >
             {src ? <img src={src} alt="" /> : <Film />}
             <span>{x.Name}</span>
             {x === project && <Check />}
-          </button>
+          </Button>
         );
       })}
       {!project && <p>Здесь появятся ваши сериалы</p>}

@@ -1,3 +1,6 @@
+import layout from "../ui/layout.module.css";
+import styles from "./dialogs.module.css";
+import { Button, Card, DownloadLink, cx } from "../ui";
 import { Download } from "lucide-react";
 import { num, file } from "../model/media";
 import { useWorkspace, useEditor } from "../model/workspace";
@@ -14,7 +17,7 @@ export function Takes() {
     <>
       {!shot.Takes.length && <p>У кадра пока нет дублей.</p>}
       {shot.Takes.map((x, i) => (
-        <div key={x.ID} className="take">
+        <Card key={x.ID} className={styles.take}>
           <b>
             Дубль {num(i + 1)} {shot.Selected === x.ID ? "· Основной" : ""}
           </b>
@@ -28,25 +31,28 @@ export function Takes() {
           ) : x.Failed ? (
             " Возврат"
           ) : (
-            <div className="row">
-              <button
+            <div className={cx(layout.row, styles.buttons)}>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setViewedTake(x.ID);
                   close();
                 }}
               >
                 Смотреть
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   updateDraft(x.Input);
                   close();
                 }}
               >
                 В черновик
-              </button>
+              </Button>
               {shot.Selected !== x.ID && !x.File.endsWith("mp3") && (
-                <button
+                <Button
+                  variant="secondary"
                   onClick={() =>
                     send(
                       { Action: "select", Parent: shot.ID, Take: x.ID },
@@ -55,14 +61,18 @@ export function Takes() {
                   }
                 >
                   Сделать основным
-                </button>
+                </Button>
               )}
-              <a aria-label="Скачать" download href={file(x) + "?download"}>
+              <DownloadLink
+                variant="secondary"
+                aria-label="Скачать"
+                href={file(x) + "?download"}
+              >
                 <Download />
-              </a>
+              </DownloadLink>
             </div>
           )}
-        </div>
+        </Card>
       )).reverse()}
     </>
   );

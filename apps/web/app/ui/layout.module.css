@@ -1,0 +1,15 @@
+:where(.row) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+:where(.spread) {
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+@media (max-width: 760px) {
+  .spread > button {
+    min-height: 40px;
+    min-width: 36px;
+  }
+}

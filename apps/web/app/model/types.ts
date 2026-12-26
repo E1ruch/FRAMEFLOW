@@ -1,3 +1,5 @@
+import type { Mode } from "./catalog";
+
 export type Input = {
   Model: string;
   Prompt: string;
@@ -19,7 +21,7 @@ export type ResponseData = {
   User: string;
   Users: string[];
   ID: string;
-  Models: { ID: string; Name: string; Kind: string; Price: number }[];
+  Models: { ID: string; Name: string; Kind: Mode; Price: number }[];
   State: {
     Revision: number;
     Projects: Project[];

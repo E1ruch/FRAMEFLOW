@@ -1,4 +1,8 @@
-import { useRef, useEffect, type ReactNode } from "react";
+import layout from "./layout.module.css";
+import styles from "./Modal.module.css";
+import { Button } from "./Button";
+import { cx } from "./cx";
+import { useRef, useLayoutEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export function Modal({
@@ -11,13 +15,14 @@ export function Modal({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
     d.showModal();
     return () => d.close();
   }, []);
   return (
     <dialog
+      className={styles.modal}
       aria-label={title}
       ref={ref}
       onCancel={close}
@@ -26,11 +31,11 @@ export function Modal({
       }}
     >
       <section>
-        <div className="row spread">
+        <div className={cx(layout.row, layout.spread)}>
           <h2>{title}</h2>
-          <button aria-label="Закрыть" onClick={close}>
+          <Button aria-label="Закрыть" onClick={close}>
             <X />
-          </button>
+          </Button>
         </div>
         {children}
       </section>

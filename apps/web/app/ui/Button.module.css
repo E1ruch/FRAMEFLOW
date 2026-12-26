@@ -1,0 +1,76 @@
+:where(.button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: none;
+  border: 0;
+  text-decoration: none;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast),
+    color var(--duration-fast),
+    border-color 0.16s,
+    scale var(--duration-fast),
+    box-shadow 0.18s;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.button:focus-visible {
+  outline-offset: 1px;
+}
+.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 650;
+  border-radius: var(--radius-lg);
+  padding: 13px var(--space-5);
+  font-size: var(--font-body);
+}
+.secondary {
+  padding: 10px var(--space-3);
+  border-radius: 13px;
+  background: var(--control);
+  border: 1px solid var(--border-control);
+  font-size: var(--font-label);
+  font-weight: 500;
+}
+.option {
+  justify-content: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.option small {
+  margin-left: auto;
+  font-size: var(--font-label);
+}
+.option svg:last-child {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .button:where(:not(:disabled)):hover {
+    color: var(--accent);
+  }
+  .primary:not(:disabled):hover {
+    background: var(--accent-hover);
+    color: #141511;
+    box-shadow: 0 3px 18px #b6fa6321;
+  }
+  .secondary:hover {
+    border-color: #666;
+  }
+  .option:hover {
+    background: #24252c;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button:not(:disabled):active {
+    scale: 0.975;
+  }
+}

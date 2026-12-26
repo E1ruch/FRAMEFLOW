@@ -1,0 +1,32 @@
+:where(.card) {
+  padding: 14px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.row small {
+  margin-left: auto;
+  font-size: var(--font-label);
+}
+:where(.panel) {
+  background: #191a1f;
+  border-color: var(--border-control);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 6px 24px #0002;
+}
+.interactive {
+  position: relative;
+  text-align: left;
+  min-width: 0;
+  align-items: start;
+  justify-content: start;
+  flex-direction: column;
+  border-radius: var(--radius-card);
+}

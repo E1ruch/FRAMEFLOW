@@ -1,3 +1,5 @@
+import styles from "./home.module.css";
+import { CardButton } from "../ui";
 import {
   ArrowUpRight,
   Image as Picture,
@@ -15,12 +17,12 @@ export function QuickActions() {
   } = useWorkspace();
   return (
     <>
-      <h2 className="startHeading">С чего начнём?</h2>
-      <section className="quick" aria-label="Открыть в студии">
+      <h2 className={styles.startHeading}>С чего начнём?</h2>
+      <section className={styles.quick} aria-label="Открыть в студии">
         {modes.map(({ label, kind, hint }) => {
           const Icon = modeIcons[kind];
           return (
-            <button
+            <CardButton
               key={label}
               onClick={() => {
                 selectMode(kind);
@@ -33,7 +35,7 @@ export function QuickActions() {
               <b>{label}</b>
               <small>{hint}</small>
               <ArrowUpRight />
-            </button>
+            </CardButton>
           );
         })}
       </section>

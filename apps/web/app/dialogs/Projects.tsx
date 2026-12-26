@@ -1,3 +1,4 @@
+import { Button, Input } from "../ui";
 import { Clapperboard, Plus, Check } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 
@@ -8,16 +9,21 @@ export function ProjectPicker() {
   return (
     <>
       {projects.map((x) => (
-        <button className="option" key={x.ID} onClick={() => selectProject(x)}>
+        <Button
+          variant="option"
+          aria-pressed={x === project}
+          key={x.ID}
+          onClick={() => selectProject(x)}
+        >
           <Clapperboard />
           {x.Name}
           {x === project && <Check />}
-        </button>
+        </Button>
       ))}
-      <button className="primary" onClick={() => open("project")}>
+      <Button variant="primary" onClick={() => open("project")}>
         <Plus />
         Создать сериал
-      </button>
+      </Button>
     </>
   );
 }
@@ -37,7 +43,7 @@ export function CreateForm() {
         );
       }}
     >
-      <input
+      <Input
         autoFocus
         name="name"
         aria-label="Название"
@@ -48,9 +54,9 @@ export function CreateForm() {
           modal === "episode" ? "Серия " + (project.Episodes.length + 1) : ""
         }
       />
-      <button disabled={busy} className="primary">
+      <Button disabled={busy} type="submit" variant="primary">
         Создать
-      </button>
+      </Button>
     </form>
   );
 }

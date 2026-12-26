@@ -1,3 +1,6 @@
+import layout from "../ui/layout.module.css";
+import styles from "./home.module.css";
+import { Button, CardButton, cx } from "../ui";
 import { Plus, Layers, ArrowUpRight, Film } from "lucide-react";
 import { selectedTake, cover } from "../model/media";
 import { useWorkspace } from "../model/workspace";
@@ -8,20 +11,20 @@ export function EpisodeList() {
   } = useWorkspace();
   return (
     <>
-      <div className="row spread episodeHeading">
+      <div className={cx(layout.row, layout.spread, styles.episodeHeading)}>
         <h2>
           Серии <small>{project.Episodes.length}</small>
         </h2>
-        <button onClick={() => open("episode")}>
+        <Button onClick={() => open("episode")}>
           <Plus />
           Новая серия
-        </button>
+        </Button>
       </div>
-      <section className="episodeCards" aria-label="Серии">
+      <section className={styles.episodeCards} aria-label="Серии">
         {project.Episodes.map((ep) => {
           const src = cover(selectedTake(ep.Shots[0]));
           return (
-            <button
+            <CardButton
               key={ep.ID}
               onClick={() =>
                 navigate([
@@ -31,18 +34,18 @@ export function EpisodeList() {
                 ])
               }
             >
-              <span className="still">
+              <span className={styles.still}>
                 {src ? <img src={src} alt="" /> : <Film size={36} />}
                 <small>
                   <Layers />
                   {ep.Shots.length}
                 </small>
               </span>
-              <span className="row spread">
+              <span className={cx(layout.row, layout.spread, styles.caption)}>
                 {ep.Name}
                 <ArrowUpRight />
               </span>
-            </button>
+            </CardButton>
           );
         })}
       </section>

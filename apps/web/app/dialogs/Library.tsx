@@ -1,3 +1,5 @@
+import styles from "./dialogs.module.css";
+import { Button, SegmentedControl } from "../ui";
 import { Check } from "lucide-react";
 import { names, tabs, groups } from "../model/catalog";
 import { useWorkspace, useEditor } from "../model/workspace";
@@ -7,37 +9,32 @@ export function Library() {
   const { close } = useWorkspace();
   return (
     <>
-      <div className="row modes">
-        {tabs.map((l, i) => (
-          <button
-            key={i}
-            className={tab === i ? "current" : ""}
-            onClick={() => setTab(i)}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      <div className="grid">
+      <SegmentedControl
+        label="Категория материалов"
+        options={tabs.map((label, value) => ({ label, value }))}
+        value={tab}
+        onChange={setTab}
+      />
+      <div className={styles.grid}>
         {groups[tab].map((n) => (
-          <button
+          <Button
             key={n}
-            className={draft.Refs.includes(n) ? "active" : ""}
+            aria-pressed={draft.Refs.includes(n)}
             onClick={() => toggleReference(n)}
           >
             <img alt="" src={"/api/sample/" + n} />
             {names[n]}
             {draft.Refs.includes(n) && <Check />}
-          </button>
+          </Button>
         ))}
       </div>
       <p>
         Первый материал определяет пример результата в демо. Выбрано:{" "}
         {draft.Refs.length}
       </p>
-      <button className="primary" onClick={close}>
+      <Button variant="primary" onClick={close}>
         Готово
-      </button>
+      </Button>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { Button, Card, Input, Select } from "../ui";
 import { useWorkspace } from "../model/workspace";
 
 export function Wallet() {
@@ -13,12 +14,12 @@ export function Wallet() {
       {state.Ledger.slice()
         .reverse()
         .map((x, i) => (
-          <div className="option" key={i}>
+          <Card variant="row" key={i}>
             {x.Reason}
             <small>
               {x.Available} доступно · {x.Reserved} резерв
             </small>
-          </div>
+          </Card>
         ))}
     </>
   );
@@ -40,18 +41,20 @@ export function Login() {
         });
       }}
     >
-      <select aria-label="Профиль" name="Email" defaultValue={data.User}>
+      <Select aria-label="Профиль" name="Email" defaultValue={data.User}>
         {data.Users.map((u) => (
           <option key={u}>{u}</option>
         ))}
-      </select>
-      <input
+      </Select>
+      <Input
         aria-label="Код входа"
         name="Code"
         required
         placeholder="Код из .env · DEMO_CODE"
       />
-      <button className="primary">Войти</button>
+      <Button type="submit" variant="primary">
+        Войти
+      </Button>
     </form>
   );
 }
@@ -69,9 +72,9 @@ export function Help() {
         статичный кадр на 5 секунд, голос — одна тестовая реплика. Внешние
         модели и оплата отключены.
       </p>
-      <button className="primary" onClick={close}>
+      <Button variant="primary" onClick={close}>
         Понятно
-      </button>
+      </Button>
     </>
   );
 }

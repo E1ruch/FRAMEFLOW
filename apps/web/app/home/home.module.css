@@ -1,53 +1,117 @@
+.episodeHeading {
+  margin: 32px 0 18px;
+}
+.episodeHeading h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.episodeHeading small {
+  font-size: 15px;
+  background: #1f2025;
+  padding: var(--space-1) 9px;
+  border-radius: 9px;
+  color: #c1c4cf;
+}
+.episodeHeading button {
+  border: 1px solid #383940;
+  border-radius: 13px;
+  min-height: 42px;
+  padding: 0 14px;
+  color: #ebedf1;
+  background: var(--surface);
+}
+.episodeHeading button:hover {
+  border-color: var(--accent);
+}
+.episodeCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.episodeCards button {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  border-radius: 18px;
+}
+.still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1.9;
+  border-radius: 18px;
+  background: #1b1e22;
+  color: var(--text-muted);
+}
+.still img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.still small {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: auto;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: white;
+  font-size: var(--font-label);
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+.still small svg {
+  width: 15px;
+  height: 15px;
+}
+.episodeCards .caption {
+  color: inherit;
+  font-weight: 550;
+  font-size: 17px;
+  margin: var(--space-3) 3px;
+  overflow-wrap: anywhere;
+}
+.episodeCards .caption svg {
+  color: var(--text-muted);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .still img {
+    transition: transform 0.28s;
+  }
+  .episodeCards button:hover img {
+    transform: scale(1.04);
+  }
+}
 /* Главная */
 .home {
   min-height: 100dvh;
   background: #0b0b0d;
-  padding: 0 20px 50px;
+  padding: 0 var(--space-5) 50px;
 }
 .home header {
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: none;
   height: 76px;
 }
-.home .brand {
-  padding: 0;
-}
-.home .right {
-  gap: 10px;
-}
-.home .demo {
-  order: -1;
-  border: none;
-}
-.home .avatar {
-  background: linear-gradient(130deg, #9876ff, #e383bb);
-  color: white;
-  border-radius: 12px;
-  width: 38px;
-  height: 38px;
-}
 .homeHelp,
-.home .balance,
 .rail nav,
 .quick button,
 .intro {
   background: linear-gradient(145deg, #1d1d21, #121215);
   border: 1px solid #303034;
-  box-shadow:
-    inset 0 1px #ffffff0f,
-    0 6px 16px #0002;
+  box-shadow: var(--shadow-panel);
 }
 .homeHelp {
   width: 40px;
   height: 40px;
   border-radius: 14px;
-}
-.home .balance {
-  height: 40px;
-  padding-inline: 14px;
-}
-.home .balance svg:last-child {
-  display: none;
 }
 .hub {
   display: grid;
@@ -57,7 +121,7 @@
   max-width: 1750px;
   margin: auto;
 }
-.rail {
+.hub .rail {
   background: none;
   border: none;
   overflow: visible;
@@ -68,7 +132,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 10px;
-  gap: 4px;
+  gap: var(--space-1);
   border-radius: 22px;
   background: linear-gradient(155deg, #19191c, #101013);
 }
@@ -76,8 +140,8 @@
   justify-content: start;
   padding: 0 7px;
   min-height: 44px;
-  font-size: 13px;
-  border-radius: 12px;
+  font-size: var(--font-label);
+  border-radius: var(--radius-md);
   color: #c7c7cd;
   gap: 6px;
 }
@@ -85,30 +149,19 @@
   grid-column: 1;
 }
 .rail nav button:hover,
-.rail nav [aria-current],
-.rail .episode[aria-pressed="true"] {
+.rail nav [aria-current] {
   background: #ffffff09;
-  color: var(--green);
-}
-.rail .heading {
-  margin: 24px 8px 8px;
-}
-.rail .heading button {
-  width: 36px;
-  height: 36px;
-}
-.rail .episode svg:last-child {
-  margin-left: auto;
+  color: var(--accent);
 }
 .rail p {
   text-align: center;
-  padding: 24px;
+  padding: var(--space-6);
   border: 1px dashed #36363a;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 .home main {
   overflow: visible;
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 .banners {
   display: grid;
@@ -123,7 +176,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  padding: clamp(20px, 2vw, 34px);
+  padding: clamp(var(--space-5), 2vw, 34px);
   background: #19262d;
 }
 .spotlight:only-child {
@@ -162,7 +215,7 @@
   width: 100%;
 }
 .eyebrow {
-  color: var(--green);
+  color: var(--accent);
   font-size: 11px;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -173,7 +226,7 @@
 }
 .featureCopy h1,
 .featureCopy h2 {
-  margin: 12px 0 6px;
+  margin: var(--space-3) 0 6px;
   font-size: clamp(29px, 2.4vw, 44px);
   line-height: 1.1;
   letter-spacing: -0.04em;
@@ -202,14 +255,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.featureCopy .primary {
-  margin-top: 24px;
+.featureCopy .cta {
+  margin-top: var(--space-6);
   border-radius: 24px;
 }
-.launch .primary {
+.launch .cta {
   background: #fff1df;
 }
-.launch .primary:hover {
+.launch .cta:not(:disabled):hover {
   background: white;
 }
 .paging {
@@ -229,7 +282,7 @@
   border-radius: 50%;
 }
 .startHeading {
-  margin: 26px 0 16px;
+  margin: 26px 0 var(--space-4);
   font-size: 22px;
   letter-spacing: -0.5px;
 }
@@ -258,8 +311,8 @@
   border-radius: 13px;
   background: #ffffff0d;
   border: 1px solid #ffffff10;
-  margin-bottom: 8px;
-  color: var(--green);
+  margin-bottom: var(--space-2);
+  color: var(--accent);
 }
 .quick button:nth-child(2) span {
   color: #bda8ff;
@@ -272,7 +325,7 @@
   height: 22px;
 }
 .quick small {
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.4;
   color: #aaaab1;
 }
@@ -290,14 +343,14 @@
   border-color: #656569;
 }
 .intro {
-  margin-top: 20px;
+  margin-top: var(--space-5);
   align-self: start;
-  padding: 16px;
-  border-radius: 16px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
 }
 @media (min-width: 1101px) and (max-width: 1280px) {
   .hub {
-    gap: 24px;
+    gap: var(--space-6);
     padding-right: 0;
     grid-template-columns: 250px minmax(0, 1fr);
   }
@@ -313,7 +366,7 @@
   .switch {
     align-self: start;
     min-height: 44px;
-    margin-bottom: 8px;
+    margin-bottom: var(--space-2);
   }
   .home header {
     height: 60px;
@@ -325,22 +378,7 @@
   .home {
     padding: 0 14px 30px;
   }
-  .home .brand {
-    height: 60px;
-    min-height: 60px;
-    font-size: 20px;
-    gap: 5px;
-  }
-  .home .brand svg {
-    width: 28px;
-  }
-  .home .right {
-    gap: 6px;
-  }
-  .home .balance {
-    padding: 0 10px;
-  }
-  .home .avatar,
+
   .homeHelp {
     width: 34px;
     height: 36px;
@@ -349,7 +387,7 @@
     gap: 6px;
   }
   .switch {
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .banners,
   .quick,
@@ -373,11 +411,11 @@
     font-size: 22px;
     margin: 0;
   }
-  .featureCopy .primary {
-    margin-top: 16px;
-    padding: 12px 16px;
+  .featureCopy .cta {
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
     min-height: 44px;
-    font-size: 13px;
+    font-size: var(--font-label);
   }
   .paging {
     right: 14px;
@@ -385,7 +423,7 @@
   }
   .startHeading,
   .episodeHeading {
-    margin: 22px 0 12px;
+    margin: 22px 0 var(--space-3);
   }
   .startHeading,
   .episodeHeading h2 {
@@ -394,11 +432,11 @@
   .quick button {
     display: grid;
     grid-template-columns: 44px 1fr 18px;
-    column-gap: 12px;
+    column-gap: var(--space-3);
     row-gap: 3px;
     padding: 14px;
     align-items: center;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
   }
   .quick span {
     grid-row: 1/3;
@@ -410,17 +448,17 @@
     grid-row: 1/3;
   }
   .quick small {
-    font-size: 13px;
+    font-size: var(--font-label);
   }
   .quick b {
-    font-size: 16px;
+    font-size: var(--font-input);
   }
   .episodeHeading button {
-    font-size: 13px;
+    font-size: var(--font-label);
     padding: 0 10px;
   }
-  .episodeCards .spread {
-    font-size: 16px;
+  .episodeCards .caption {
+    font-size: var(--font-input);
     margin: 10px 2px;
   }
 }

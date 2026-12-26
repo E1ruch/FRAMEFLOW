@@ -1,3 +1,5 @@
+import shell from "../shared/shell.module.css";
+import { Button, cx } from "../ui";
 import {
   Clapperboard,
   ChevronDown,
@@ -21,30 +23,31 @@ export function Navigation() {
   } = useWorkspace();
   return (
     <>
-      <button className="side mobile" onClick={goHome}>
+      <Button className={cx(shell.side, shell.mobile)} onClick={goHome}>
         <ChevronLeft />
         На главную
-      </button>
-      <button className="project" onClick={() => open("projects")}>
-        <span className="projectIcon">
+      </Button>
+      <Button className={shell.project} onClick={() => open("projects")}>
+        <span className={shell.projectIcon}>
           <Clapperboard />
         </span>
         <b>{project?.Name || "Мои сериалы"}</b>
         <ChevronDown />
-      </button>
+      </Button>
       {project && (
         <>
-          <div className="heading">
+          <div className={shell.heading}>
             Серии
-            <button aria-label="Новая серия" onClick={() => open("episode")}>
+            <Button aria-label="Новая серия" onClick={() => open("episode")}>
               <Plus />
-            </button>
+            </Button>
           </div>
-          <div className="episodes">
+          <div className={shell.episodes}>
             {project.Episodes.map((x) => (
-              <button
+              <Button
                 key={x.ID}
-                className={"episode " + (episode === x ? "active" : "")}
+                className={cx(shell.episode, episode === x && shell.active)}
+                aria-current={episode === x ? "true" : undefined}
                 onClick={() => navigate([project.ID, x.ID, x.Shots[0].ID])}
               >
                 {cover(selectedTake(x.Shots[0])) ? (
@@ -54,16 +57,16 @@ export function Navigation() {
                 )}
                 <span>{x.Name}</span>
                 <small>{x.Shots.length}</small>
-              </button>
+              </Button>
             ))}
           </div>
-          <div className="heading">Материалы</div>
+          <div className={shell.heading}>Материалы</div>
           {tabs.map((name, i) => {
             const Icon = [Users, MapPin, Shirt][i];
             return (
-              <button
+              <Button
                 key={i}
-                className="side"
+                className={shell.side}
                 onClick={() => {
                   setTab(i);
                   open("library");
@@ -72,20 +75,20 @@ export function Navigation() {
                 <Icon />
                 {name}
                 <small>{groups[i].length}</small>
-              </button>
+              </Button>
             );
           })}
         </>
       )}
-      <div className="bottom">
-        <button className="side" onClick={() => open("help")}>
+      <div className={shell.bottom}>
+        <Button className={shell.side} onClick={() => open("help")}>
           <CircleHelp />
           Как это работает
-        </button>
-        <button className="side" onClick={() => open("projects")}>
+        </Button>
+        <Button className={shell.side} onClick={() => open("projects")}>
           <FolderOpen />
           Мои сериалы
-        </button>
+        </Button>
       </div>
     </>
   );

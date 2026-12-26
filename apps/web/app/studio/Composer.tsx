@@ -1,108 +1,98 @@
+import { References } from "./References";
+import { Prompt } from "./Prompt";
+import layout from "../ui/layout.module.css";
+import styles from "./composer.module.css";
+import { Button, Card, SegmentedControl, cx } from "../ui";
 import {
   ChevronDown,
   Coins,
   Image as Picture,
   Video,
   Mic,
-  Paperclip,
+  Camera,
   RectangleHorizontal,
   Sparkles,
-  X,
   History,
   Box,
 } from "lucide-react";
-import { names, modes } from "../model/catalog";
+import { modes } from "../model/catalog";
 import { useWorkspace, useEditor } from "../model/workspace";
 
-export function Composer() {
-  const { model, selectMode, draft, toggleReference, updateDraft } =
-    useEditor();
+export function Composer({ onRun }: { onRun: () => void }) {
+  const { model, selectMode, draft } = useEditor();
   const {
     navigation: { open, pending, shot, setViewedTake },
     commands: { busy, send },
     data: { State: state },
   } = useWorkspace();
   return (
-    <div className="composer">
-      <div className="row spread">
-        <div className="row modes">
-          {modes.map(({ kind, label }) => {
+    <Card
+      variant="panel"
+      role="region"
+      aria-label="Создание кадра"
+      className={styles.composer}
+    >
+      <div className={cx(layout.row, layout.spread, styles.toolbar)}>
+        <SegmentedControl
+          label="Тип результата"
+          options={modes.map(({ label, kind }) => {
             const Icon = { video: Video, image: Picture, voice: Mic }[kind];
-            return (
-              <button
-                key={kind}
-                aria-pressed={model.Kind === kind}
-                className={model.Kind === kind ? "current" : ""}
-                onClick={() => selectMode(kind)}
-              >
-                <Icon />
-                {label}
-              </button>
-            );
+            return { value: kind, label, icon: <Icon /> };
           })}
-        </div>
-        <button
+          value={model.Kind}
+          onChange={selectMode}
+        />
+        <Button
           title="История дублей"
           aria-label="История дублей"
           onClick={() => open("takes")}
         >
           <History />
-        </button>
+        </Button>
       </div>
-      <div className="inputrow">
-        {model.Kind !== "voice" &&
-          draft.Refs.map((n) => (
-            <button
-              className="thumb"
-              key={n}
-              title={"Убрать: " + names[n]}
-              onClick={() => toggleReference(n)}
-            >
-              <img alt={names[n]} src={"/api/sample/" + n} />
-              <X size={12} />
-            </button>
-          ))}
-        <textarea
-          value={draft.Prompt}
-          maxLength={4000}
-          onChange={(x) => updateDraft({ Prompt: x.target.value })}
-          aria-label="Описание кадра"
-          placeholder={
-            model.Kind === "voice"
-              ? "Введите реплику персонажа…"
-              : "Опишите, что происходит в кадре…"
-          }
-        />
-      </div>
-      <div className="actions row">
-        <button onClick={() => open("models")}>
-          <Box className="lime" />
-          {model.Name}
-          <ChevronDown />
-        </button>
-        {model.Kind !== "voice" && (
-          <button aria-label="Материалы" onClick={() => open("library")}>
-            <Paperclip />
-            <span>Материалы</span>
-          </button>
+      {model.Kind !== "voice" && <References />}
+      <Prompt key={shot.ID + model.Kind} />
+      <div className={cx(styles.actions, layout.row)}>
+        {model.Kind === "video" && (
+          <Button variant="secondary" onClick={() => open("camera")}>
+            <Camera />
+            Камера
+          </Button>
         )}
         {model.Kind === "video" && (
-          <button onClick={() => open("format")}>
-            <RectangleHorizontal />
+          <Button variant="secondary" onClick={() => open("format")}>
+            <RectangleHorizontal
+              className={draft.Format === "tall" ? styles.vertical : undefined}
+            />
             {draft.Format === "wide" ? "16:9" : "9:16"} · 5 с
             <ChevronDown />
-          </button>
+          </Button>
         )}
-        <button
-          className="primary"
+        <Button
+          variant="secondary"
+          aria-label={model.Name}
+          className={styles.model}
+          onClick={() => open("models")}
+        >
+          <Box />
+          <span>
+            <small>Модель</small>
+            {model.Name}
+          </span>
+          <ChevronDown />
+        </Button>
+        <Button
+          variant="primary"
+          className={styles.submit}
           disabled={
             !draft.Prompt.trim() ||
             pending ||
             busy ||
             state.Available < model.Price
           }
-          onClick={() =>
-            send(
+          onClick={() => {
+            onRun();
+            void send(
               {
                 Action: "run",
                 Parent: shot.ID,
@@ -112,8 +102,8 @@ export function Composer() {
                 },
               },
               setViewedTake,
-            )
-          }
+            );
+          }}
         >
           <Sparkles />
           {pending
@@ -122,11 +112,11 @@ export function Composer() {
               ? "Не хватает токенов"
               : "Создать"}
           <span>
-            <Coins />
+            <Coins aria-hidden="true" />
             {model.Price}
           </span>
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,0 +1,45 @@
+.buttons {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.take button {
+  padding: 7px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.grid button {
+  position: relative;
+  flex-direction: column;
+  border-radius: 15px;
+  padding-bottom: var(--space-2);
+  overflow: hidden;
+}
+.grid img {
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+}
+.grid svg {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  background: var(--accent);
+  color: black;
+  border-radius: 50%;
+}
+
+.grid button[aria-pressed="true"] {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .grid img {
+    transition: transform 0.24s ease-out;
+  }
+  .grid button:hover img {
+    transform: scale(1.045);
+  }
+}

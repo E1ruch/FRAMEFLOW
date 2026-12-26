@@ -5,6 +5,7 @@ export const dialogTitles = {
   episode: "Новая серия",
   library: "Материалы",
   models: "Выбор модели",
+  camera: "Движение камеры",
   format: "Формат видео",
   takes: "История дублей",
   wallet: "Баланс",

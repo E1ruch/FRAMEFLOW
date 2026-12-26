@@ -1,0 +1,28 @@
+.field,
+.area {
+  min-width: 0;
+  max-width: 100%;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.area {
+  resize: vertical;
+  line-height: 1.5;
+}
+.field:focus-visible,
+.area:focus-visible {
+  outline: var(--focus-ring);
+}
+.field:disabled,
+.area:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 760px) {
+  .field,
+  .area {
+    font-size: var(--font-input);
+  }
+}
