@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { Button, Card, Input, Select } from "../ui";
 import { useWorkspace } from "../model/workspace";
 
@@ -28,9 +30,21 @@ export function Wallet() {
 }
 export function Login() {
   const {
-    data,
+    data, session, legacy, logout,
     commands: { busy, send },
   } = useWorkspace();
+  const [leaving,setLeaving]=useState(false);
+  const [logoutError,setLogoutError]=useState("");
+  if(!legacy)return <>
+    <div><h2>{session.user?.username}</h2><p>{session.user?.email}</p></div>
+    <a href="/admin">Подключение генерации <ArrowUpRight size={16}/></a>
+    {logoutError&&<p role="alert">{logoutError}</p>}
+    <Button variant="secondary" disabled={leaving} onClick={async()=>{
+      if(leaving)return;
+      setLeaving(true);setLogoutError("");
+      try{await logout();}catch(err){setLogoutError(err instanceof Error?err.message:"Не удалось завершить сеанс.");setLeaving(false);}
+    }}>{leaving?"Выходим…":"Выйти"}</Button>
+  </>;
   return (
     <form
       onSubmit={(ev) => {
@@ -43,21 +57,29 @@ export function Login() {
         });
       }}
     >
-      <a href="/admin">Панель администратора</a>
-      <Select aria-label="Профиль" name="Email" defaultValue={data.User}>
-        {data.Users.map((u) => (
-          <option key={u}>{u}</option>
-        ))}
-      </Select>
-      <Input
-        aria-label="Код входа"
-        name="Code"
-        required
-        placeholder="Код из .env · DEMO_CODE"
-      />
+      <label>
+        Профиль
+        <Select aria-label="Профиль" name="Email" defaultValue={data.User}>
+          {data.Users.map((u) => (
+            <option key={u}>{u}</option>
+          ))}
+        </Select>
+      </label>
+      <label>
+        Код входа
+        <Input
+          aria-label="Код входа"
+          name="Code"
+          required
+          placeholder="DEMO_CODE из .env"
+        />
+      </label>
       <Button type="submit" disabled={busy} variant="primary">
-        Войти
+        {busy ? "Входим…" : "Войти"}
       </Button>
+      <a href="/admin">
+        Панель администратора <ArrowUpRight size={16} />
+      </a>
     </form>
   );
 }

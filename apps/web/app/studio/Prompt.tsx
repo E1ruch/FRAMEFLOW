@@ -1,18 +1,22 @@
 import { useRef, useState, useEffect, useId } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { Button, TextArea } from "../ui";
 import { names } from "../model/catalog";
-import { useEditor } from "../model/workspace";
+import { useEditor, useWorkspace } from "../model/workspace";
 import styles from "./composer.module.css";
 
 export function Prompt() {
-  const { draft, model, updateDraft } = useEditor();
+  const { draft, kind, updateDraft, promptSuffix } = useEditor();
+  const {legacy}=useWorkspace();
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const [cursor, setCursor] = useState<number | null>(null);
   const [active, setActive] = useState(0);
-  const voice = model.Kind === "voice";
+  const [expanded, setExpanded] = useState(false);
+  const total = draft.Prompt.length + promptSuffix.length;
+  const voice = kind === "voice";
   const match =
-    cursor !== null && !voice
+    legacy && cursor !== null && !voice
       ? draft.Prompt.slice(0, cursor).match(/(?:^|\s)@([\p{L}\d]*)$/u)
       : null;
   const matches = match
@@ -54,19 +58,20 @@ export function Prompt() {
     });
   }
   return (
-    <div className={styles.prompt}>
+    <div className={styles.prompt} data-expanded={expanded}>
       <TextArea
         ref={field}
+        rows={2}
         value={draft.Prompt}
         maxLength={4000}
         aria-label="Описание кадра"
-        aria-autocomplete={voice ? undefined : "list"}
+        aria-autocomplete={!legacy || voice ? undefined : "list"}
         aria-controls={selected ? id : undefined}
         aria-activedescendant={selected ? id + "-" + selected : undefined}
         placeholder={
           voice
             ? "Введите реплику персонажа…"
-            : "Опишите сцену. Введите @, чтобы добавить материал"
+            : "Опишите сцену, действие и движение камеры…"
         }
         onChange={(event) => {
           updateDraft({ Prompt: event.target.value });
@@ -86,6 +91,10 @@ export function Prompt() {
         aria-keyshortcuts="Control+Enter Meta+Enter"
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
+          if (expanded && !selected && event.key === "Escape") {
+            event.preventDefault();
+            setExpanded(false);
+          }
           if (selected && event.key === "Escape") event.preventDefault();
           if (
             ["Escape", "ArrowLeft", "ArrowRight", "Home", "End"].includes(
@@ -109,6 +118,20 @@ export function Prompt() {
           }
         }}
       />
+      <div className={styles.tools}>
+        <Button
+          aria-label={expanded ? "Свернуть поле" : "Развернуть поле"}
+          title={expanded ? "Свернуть поле (Esc)" : "Развернуть поле"}
+          aria-expanded={expanded}
+          onClick={() => {
+            setExpanded(!expanded);
+            field.current?.focus({ preventScroll: true });
+          }}
+        >
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </Button>
+        {(expanded || total >= 3500) && <small>{total}/4000</small>}
+      </div>
       {selected && (
         <div
           role="listbox"

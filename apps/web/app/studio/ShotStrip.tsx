@@ -58,7 +58,7 @@ export function ShotStrip() {
         disabled={busy}
         aria-label="Добавить кадр"
         onClick={() => send({ Action:"shot",Parent:episode.ID }, id => navigate([project.ID,episode.ID,id]))}
-      ><Plus size={24}/><span>Кадр</span></Button>
+      ><Plus size={24}/><span>Добавить кадр</span></Button>
     </div>
   );
 }

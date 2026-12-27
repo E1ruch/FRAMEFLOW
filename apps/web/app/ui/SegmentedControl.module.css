@@ -7,12 +7,12 @@
   font-weight: 500;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  color: #a7a9b5;
+  color: var(--text-muted);
   font-size: var(--font-label);
 }
 .group button[aria-pressed="true"] {
   color: var(--accent);
-  background: #2c3426;
+  background: var(--surface-raised);
 }
 @media (max-width: 760px) {
   .group {

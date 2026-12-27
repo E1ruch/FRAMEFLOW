@@ -1,7 +1,7 @@
 import { RetryButton } from "./RetryButton";
 import shell from "./shell.module.css";
 import { Button } from "../ui";
-import { Coins, X } from "lucide-react";
+import { Coins, CircleHelp, X, Film } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 
 export function Brand() {
@@ -17,34 +17,35 @@ export function Brand() {
 export function Account() {
   const {
     navigation: { open },
-    data,
+    data, legacy, session,
   } = useWorkspace();
   return (
     <div className={shell.right}>
-      <Button className={shell.demo} onClick={() => open("help")}>
-        Демо
-      </Button>
-      <Button
+      {legacy&&<a href="/admin" className={shell.realVideo} aria-label="Реальные видео" title="Реальные видео"><Film size={16}/><span>Реальные видео</span></a>}
+      {legacy&&<Button className={shell.demo} title="Справка о демо" aria-label="Справка о демо" onClick={() => open("help")}>
+        <CircleHelp />
+      </Button>}
+      {legacy&&<Button
         title="Тестовый лимит"
         className={shell.balance}
         onClick={() => open("wallet")}
       >
         <Coins />
         {data.State.Available.toLocaleString("ru-RU")}
-      </Button>
+      </Button>}
       <Button
         className={shell.avatar}
         aria-label="Профиль"
         onClick={() => open("login")}
       >
-        {data.User[0].toUpperCase()}
+        {(session.user?.username||data.User||"?")[0].toUpperCase()}
       </Button>
     </div>
   );
 }
 export function ErrorNotice() {
   const {
-    refresh,
+    refresh, legacy,
     commands: { error, clearError },
   } = useWorkspace();
   return (
@@ -52,7 +53,7 @@ export function ErrorNotice() {
       {refresh && (
         <div className={shell.refresh}>
           <span role="alert">
-            Не удалось обновить студию. Статус и баланс могли измениться.
+            Не удалось обновить студию.{legacy?" Статус и баланс могли измениться.":""}
           </span>
           <RetryButton retry={refresh} />
         </div>

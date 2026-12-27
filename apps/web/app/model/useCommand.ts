@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Command, ResponseData } from "./types";
 import { api, studioKey } from "./api";
+import { APIError } from "../auth/api";
 
-export function useCommand(storageKey: string, onSuccess: () => void) {
+export function useCommand(storageKey: string, onSuccess: () => void, legacy: boolean, unauthorized:()=>void) {
   const cache = useQueryClient();
   const [sending, setSending] = useState<Command | null>(null);
   const busy = sending !== null;
@@ -27,6 +28,7 @@ export function useCommand(storageKey: string, onSuccess: () => void) {
         Action === "login" ? "login" : "command",
         command,
         key,
+        legacy,
       );
       sessionStorage.removeItem(store);
       await cache.cancelQueries({ queryKey: studioKey });
@@ -34,6 +36,7 @@ export function useCommand(storageKey: string, onSuccess: () => void) {
       onSuccess();
       done?.(result.ID, result);
     } catch (err) {
+      if(!legacy&&err instanceof APIError&&err.status===401){unauthorized();return;}
       setError(
         err instanceof TypeError
           ? "Нет связи. Повторите попытку."

@@ -1,11 +1,25 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import shell from "../shared/shell.module.css";
 import styles from "./studio.module.css";
 import { Button, cx } from "../ui";
-import { ArrowLeft, Grid2X2, Play, History, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  Grid2X2,
+  Play,
+  History,
+  Plus,
+  X,
+  Clapperboard,
+  FolderPlus,
+  LibraryBig,
+  UserRound,
+  Coins,
+  CircleHelp,
+} from "lucide-react";
 import { num } from "../model/media";
-import { panelTitles, type PanelName } from "../model/panels";
-import { useWorkspace } from "../model/workspace";
+import dialogStyles from "../dialogs/dialogs.module.css";
+import { panelTitles } from "../model/panels";
+import { useWorkspace, useEditor } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
 import { Navigation, ModeSwitch } from "./Navigation";
 import { ShotStrip } from "./ShotStrip";
@@ -27,13 +41,75 @@ const panels = {
   help: Help,
 };
 
-function EditorPanel({ name }: { name: PanelName }) {
+const icons = {
+  project: FolderPlus,
+  episode: Clapperboard,
+  library: LibraryBig,
+  login: UserRound,
+  wallet: Coins,
+  help: CircleHelp,
+};
+type ModalName = keyof typeof icons;
+
+function StudioDialog({ name }: { name: ModalName }) {
+  const {
+    close,
+    legacy,
+    commands: { busy: sending },
+  } = useWorkspace();
+  const { characters } = useEditor();
+  const busy = sending || characters.processing;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const Content = panels[name];
+  const Icon = icons[name];
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    document
+      .querySelectorAll<HTMLMediaElement>("main video, main audio")
+      .forEach((media) => media.pause());
+    element.showModal();
+    const input = element.querySelector<HTMLInputElement>('input[name="name"]');
+    input?.focus();
+    input?.select();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="dialog-title"
+      className={cx(
+        dialogStyles.modal,
+        name === "library" && dialogStyles.library,
+      )}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) close();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) close();
+      }}
+    >
+      <div className={dialogStyles.body}>
+        <div className={dialogStyles.heading}>
+          <Icon size={20} />
+          <h2 id="dialog-title">{name==="login"&&!legacy?"Профиль":panelTitles[name]}</h2>
+          <Button aria-label="Закрыть" disabled={busy} onClick={close}>
+            <X />
+          </Button>
+        </div>
+        <ErrorNotice />
+        <Content />
+      </div>
+    </dialog>
+  );
+}
+
+function EditorPanel({ name }: { name: "preview" | "takes" }) {
   const { close } = useWorkspace();
   const Content = panels[name];
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (name !== "project" && name !== "episode")
-      container.current?.focus({ preventScroll: true });
+    container.current?.focus({ preventScroll: true });
   }, [name]);
   return (
     <div
@@ -56,15 +132,13 @@ function EditorPanel({ name }: { name: PanelName }) {
 
 export function Studio() {
   const {
-    navigation: { open, project, episode, shotNumber, panel },
+    navigation: { open, project, episode, shotNumber, view, modal },
     commands: { busy },
     close,
   } = useWorkspace();
-  const editing =
-    project && (!panel || ["takes", "preview", "library"].includes(panel));
   const gridButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!panel) return;
+    if (!view || modal) return;
     function escape(event: KeyboardEvent) {
       if (
         event.key === "Escape" &&
@@ -79,7 +153,7 @@ export function Studio() {
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [panel, close, busy]);
+  }, [view, modal, close, busy]);
   return (
     <>
       <aside className={cx(shell.aside, styles.sidebar)}>
@@ -90,7 +164,6 @@ export function Studio() {
         <header className={cx(shell.header, styles.header)}>
           {project ? (
             <div className={styles.crumb}>
-              <span>{episode.Name}</span>
               <b>Кадр {num(shotNumber)}</b>
             </div>
           ) : (
@@ -108,12 +181,13 @@ export function Studio() {
             aria-label="Рабочая область"
             className={styles.views}
           >
-            <Button ref={gridButton} aria-pressed={!panel} onClick={close}>
+            <h1 title={episode.Name}>{episode.Name}</h1>
+            <Button ref={gridButton} aria-pressed={!view} onClick={close}>
               <Grid2X2 />
               Кадры
             </Button>
             <Button
-              aria-pressed={panel === "preview"}
+              aria-pressed={view === "preview"}
               aria-label="Просмотр выбранного кадра"
               onClick={() => open("preview")}
             >
@@ -121,7 +195,7 @@ export function Studio() {
               Просмотр
             </Button>
             <Button
-              aria-pressed={panel === "takes"}
+              aria-pressed={view === "takes"}
               aria-label="История дублей"
               onClick={() => open("takes")}
             >
@@ -130,10 +204,10 @@ export function Studio() {
             </Button>
           </div>
         )}
-        <ErrorNotice />
-        <div className={styles.viewport} key={panel}>
-          {panel ? (
-            <EditorPanel name={panel} />
+        {!modal && <ErrorNotice />}
+        <div className={styles.viewport} key={view}>
+          {view ? (
+            <EditorPanel name={view} />
           ) : project ? (
             <div className={styles.gridSurface}>
               <ShotStrip />
@@ -149,12 +223,13 @@ export function Studio() {
             </div>
           )}
         </div>
-        {editing && (
+        {project && (
           <div className={styles.dock}>
             <Composer />
           </div>
         )}
       </main>
+      {modal && <StudioDialog key={modal} name={modal} />}
     </>
   );
 }

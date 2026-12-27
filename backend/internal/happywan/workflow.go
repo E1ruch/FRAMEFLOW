@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +18,12 @@ import (
 // Job is a local, durable receipt, written before any paid POST. It contains
 // neither the API key nor prompt, media, signed URLs, or provider error body.
 type Job struct {
+	Provider          string    `json:"provider,omitempty"`
+	Model             string    `json:"model,omitempty"`
+	GenerationID      string    `json:"generation_id,omitempty"`
+	PollingURL        string    `json:"polling_url,omitempty"`
+	ActualCost        *float64  `json:"actual_cost_usd,omitempty"`
+	Scope             string    `json:"scope,omitempty"`
 	ID                string    `json:"id"`
 	Endpoint          string    `json:"endpoint"`
 	RequestHash       string    `json:"request_hash"`
@@ -211,7 +218,7 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 	if w.Client == nil || !taskIDPattern.MatchString(id) {
 		return Job{}, errors.New("client and valid local job ID required")
 	}
-	cost, err := Quote(w.Client.region, r)
+	cost, err := w.Client.quote(ctx, r)
 	if err != nil {
 		return Job{}, err
 	}
@@ -232,6 +239,9 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 		if existing.RequestHash != hash || existing.Endpoint != w.Client.endpoint {
 			return Job{}, errors.New("job ID already used for a different request")
 		}
+		if w.Client.router && existing.TaskID == "" && !existing.Terminal() && existing.Scope == fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key))) && w.clock().Sub(existing.Created) >= 0 && w.clock().Sub(existing.Created) < 24*time.Hour && existing.EstimatedMicroUSD == confirmedMicroUSD {
+			return w.send(ctx, existing, r)
+		}
 		return existing, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Job{}, err
@@ -251,24 +261,40 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 			return Job{}, err
 		}
 		// One unresolved submission at a time, across all configured workspaces.
-		if !previous.Terminal() {
+		if !previous.Terminal() || (previous.Provider == "openrouter" && previous.Status == "succeeded" && previous.ActualCost == nil) {
 			return Job{}, errors.New("existing unresolved generation; inspect or resume it before submitting")
 		}
 		if previous.Created.Format("2006-01-02") == now.Format("2006-01-02") {
-			if previous.EstimatedMicroUSD > w.DailyLimitMicroUSD-today {
+			used := previous.EstimatedMicroUSD
+			if previous.ActualCost != nil {
+				used = max(used, int64(math.Ceil(*previous.ActualCost*1e6)))
+			}
+			if used > w.DailyLimitMicroUSD-today {
 				return Job{}, errors.New("daily estimate limit reached")
 			}
-			today += previous.EstimatedMicroUSD // conservative: even failed attempts count
+			today += used // conservative: even failed attempts count
 		}
 	}
 	if cost > w.DailyLimitMicroUSD-today {
 		return Job{}, errors.New("daily estimate limit reached")
 	}
-	j := Job{ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now}
+	j := Job{ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now, Provider: w.Client.provider(), Model: r.Model}
+	if w.Client.router {
+		j.Scope = fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key)))
+	}
 	if err = w.save(j); err != nil {
 		return Job{}, err
 	}
-	reply, err := w.Client.Submit(ctx, r)
+	return w.send(ctx, j, r)
+}
+func (w *Workflow) send(ctx context.Context, j Job, r Request) (Job, error) {
+	var reply Response
+	var err error
+	if w.Client.router {
+		reply, err = w.Client.routerSubmit(ctx, j.ID, r)
+	} else {
+		reply, err = w.Client.Submit(ctx, r)
+	}
 	if err != nil {
 		j.Status = "unknown"
 		j.LastError = "Отправка не подтверждена. Проверьте кабинет; не запускайте повторно."
@@ -279,6 +305,9 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 		return j, errors.New("submission unresolved; reconcile in Model Studio, do not submit again")
 	}
 	j.TaskID = reply.Output.TaskID
+	j.GenerationID = reply.GenerationID
+	j.PollingURL = reply.PollingURL
+	j.LastError = ""
 	j.RequestID = reply.RequestID
 	j.Status = "pending"
 	if err = w.save(j); err != nil {
@@ -319,7 +348,15 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 	if err = w.save(j); err != nil {
 		return j, err
 	}
-	reply, err := w.Client.Poll(ctx, j.TaskID)
+	var reply Response
+	if w.Client.router {
+		if j.Scope != fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key))) {
+			return j, errors.New("key scope changed")
+		}
+		reply, err = w.Client.routerPoll(ctx, j)
+	} else {
+		reply, err = w.Client.Poll(ctx, j.TaskID)
+	}
 	if err != nil {
 		j.LastError = "Не удалось обновить статус. Повторяем только получение статуса."
 		if e := w.save(j); e != nil {
@@ -328,6 +365,12 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 		return j, err
 	}
 	j.LastError = ""
+	if reply.ActualCost != nil {
+		j.ActualCost = reply.ActualCost
+	}
+	if reply.GenerationID != "" {
+		j.GenerationID = reply.GenerationID
+	}
 	switch reply.Output.Status {
 	case "PENDING":
 		j.Status = "pending"

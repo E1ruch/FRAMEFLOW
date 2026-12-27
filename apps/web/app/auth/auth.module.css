@@ -1,0 +1,16 @@
+.auth { min-height:100dvh;background:#fff; }
+.header { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:25px 38px;max-width:1220px;margin:auto;}
+.back { display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--text-muted);font-size:13px; }
+.content { min-height:calc(100dvh - 100px);display:flex;align-items:center;justify-content:center;padding:35px 20px 75px; }
+.formPanel { width:min(100%,410px); }
+.formPanel h1 { margin:0 0 8px;font-size:34px;letter-spacing:-.05em;line-height:1.2; }
+.formPanel > p { color:var(--text-muted);margin:0 0 26px;font-size:15px;}
+.formPanel form { display:grid;gap:15px;}
+.formPanel label { display:grid;gap:7px;font-size:13px;font-weight:550; }
+.formPanel input { border-radius:9px;padding:12px;min-height:44px;background:white; }
+.formPanel form > small { font-size:12px;margin-top:-8px; }
+.formPanel form button { min-height:45px;border-radius:9px; }
+.error { display:flex;gap:8px;align-items:flex-start;color:#892f27;background:#fff1ef;border:1px solid #f1d7d4;padding:10px;border-radius:8px;font-size:13px;overflow-wrap:anywhere; }
+.formPanel .switch { margin-top:23px;font-size:13px; }
+.switch a { color:var(--text);font-weight:600; }
+@media (max-width:760px) { .header {padding:17px 18px;} .content {align-items:flex-start;padding-top:45px;} .formPanel h1 {font-size:30px;} }

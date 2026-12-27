@@ -1,3 +1,4 @@
+import { fromTake } from "../model/graphics";
 import layout from "../ui/layout.module.css";
 import styles from "./dialogs.module.css";
 import { Button, Card, DownloadLink, cx } from "../ui";
@@ -10,7 +11,7 @@ export function Takes() {
   const {
     navigation: { shot, setViewedTake, open },
     commands: { send },
-    data,
+    data, legacy,
     close,
   } = useWorkspace();
   return (
@@ -22,10 +23,10 @@ export function Takes() {
             Дубль {num(i + 1)} {shot.Selected === x.ID ? "· Основной" : ""}
           </b>
           <p>{x.Input.Prompt}</p>
-          <small>
+          {legacy&&<small>
             {data.Models.find((m) => m.ID === x.Input.Model)?.Name} · {x.Cost}{" "}
             ток.
-          </small>
+          </small>}
           {x.Due ? (
             " В работе"
           ) : x.Failed ? (
@@ -44,7 +45,7 @@ export function Takes() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  updateDraft(x.Input);
+                  updateDraft(fromTake(x));
                   close();
                 }}
               >

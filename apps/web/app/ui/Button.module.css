@@ -26,7 +26,7 @@
   color: var(--on-accent);
   background: var(--accent);
   font-weight: 650;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: 13px var(--space-5);
   font-size: var(--font-body);
 }
@@ -42,7 +42,7 @@
   justify-content: start;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
   overflow-wrap: anywhere;
 }
@@ -54,19 +54,15 @@
   color: var(--accent);
 }
 @media (hover: hover) {
-  .button:where(:not(:disabled)):hover {
-    color: var(--accent);
-  }
   .primary:not(:disabled):hover {
     background: var(--accent-hover);
-    color: #141511;
-    box-shadow: 0 3px 18px #b6fa6321;
+    color: var(--on-accent);
   }
   .secondary:hover {
     border-color: #666;
   }
   .option:hover {
-    background: #24252c;
+    background: var(--control);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

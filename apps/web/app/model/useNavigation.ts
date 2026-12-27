@@ -4,7 +4,17 @@ import { type PanelName } from "./panels";
 import { resolveSelection } from "./selection";
 
 export function useNavigation(storageKey: string, projects: Project[]) {
-  const [panel, open] = useState<PanelName | "">("");
+  type View = "preview" | "takes" | "";
+  const [view, setView] = useState<View>("");
+  const [modal, setModal] = useState<Exclude<PanelName, View> | "">("");
+  function open(name: PanelName | "") {
+    if (name === "" || name === "preview" || name === "takes") {
+      setModal("");
+      setView(name);
+    } else {
+      setModal(name);
+    }
+  }
   const [viewedId, setViewedTake] = useState("");
   const [selection, setSelection] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem(storageKey) || "[]"),
@@ -22,7 +32,9 @@ export function useNavigation(storageKey: string, projects: Project[]) {
   return {
     ...current,
     projects,
-    panel,
+    panel: modal || view,
+    modal,
+    view,
     open,
     navigate,
     selectProject,

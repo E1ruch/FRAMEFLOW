@@ -13,6 +13,7 @@ const options = {
     FRAMEFLOW_SMOKE: "1",
     SMOKE_ID: crypto.randomUUID(),
     API_PORT: "18983",
+    WEB_PORT: "18984",
     DEMO_DELAY_MS: "500",
   },
 };
@@ -54,7 +55,7 @@ try {
   assert.equal(web.exitCode, null);
   const offline = (route) => route.fulfill({ status: 503 });
   await page.route("**/api/state", offline);
-  await page.goto(base);
+  await page.goto(base+"/studio");
   const retry = page.getByRole("button", { name: "Повторить", exact: true });
   await retry.waitFor();
   await page.unroute("**/api/state", offline);
@@ -244,9 +245,9 @@ try {
   for (const width of [1280, 768, 320, 360]) await fit(width);
   await click("Библиотека материалов");
   await click("Локации");
-  await click("Токио");
-  await page.getByRole("button", { name: "Токио", pressed: true }).waitFor();
-  await click("Токио");
+  const library = page.getByRole("dialog", { name: "Материалы" });
+  await library.getByText("Локаций пока нет").waitFor();
+  assert.equal(await library.locator("img").count(), 0);
   await fit(360);
   await click("Готово");
   await click("Cinema Pro");

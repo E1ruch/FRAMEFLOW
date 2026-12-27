@@ -22,6 +22,9 @@ var schema string
 //go:embed 002_relational.sql
 var relational string
 
+//go:embed 003_accounts.sql
+var accountSchema string
+
 type Cluster struct {
 	Pool     *pgxpool.Pool
 	Sessions *redis.Client
@@ -40,6 +43,12 @@ func (c *Cluster) Check(ctx context.Context) error {
 }
 
 func (db *Store) Connect(ctx context.Context, prefix string) error {
+	return db.connect(ctx, prefix, true)
+}
+func (db *Store) ConnectAccounts(ctx context.Context, prefix string) error {
+	return db.connect(ctx, prefix, false)
+}
+func (db *Store) connect(ctx context.Context, prefix string, legacy bool) error {
 	u := url.URL{Scheme: "postgres", Host: "127.0.0.1:" + os.Getenv("PG_PORT"), Path: "/" + os.Getenv("POSTGRES_DB"), User: url.UserPassword(os.Getenv("POSTGRES_USER"), os.Getenv("POSTGRES_PASSWORD")), RawQuery: "sslmode=disable"}
 	pool, err := pgxpool.New(ctx, u.String())
 	if err != nil {
@@ -58,8 +67,11 @@ func (db *Store) Connect(ctx context.Context, prefix string) error {
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(48092026)"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, schema+";"+relational); err != nil {
+	if _, err = tx.Exec(ctx, schema+";"+relational+";"+accountSchema); err != nil {
 		return err
+	}
+	if !legacy {
+		return tx.Commit(ctx)
 	}
 	for _, user := range []string{"0", "1"} {
 		var exists bool

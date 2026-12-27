@@ -8,7 +8,8 @@ export type MenuOption = {
   id: string;
   label: string;
   icon?: ReactNode;
-  detail?: string;
+  detail?: ReactNode;
+  accessibleLabel?: string;
   checked?: boolean;
   disabled?: boolean;
   choose: () => void;
@@ -113,6 +114,7 @@ export function PopoverMenu({
           className={cx(styles.option,option.checked && styles.selected)}
           data-menu-item
           role={option.checked === undefined ? "menuitem" : "menuitemradio"}
+          aria-label={option.accessibleLabel}
           aria-checked={option.checked}
           key={option.id}
           disabled={option.disabled}

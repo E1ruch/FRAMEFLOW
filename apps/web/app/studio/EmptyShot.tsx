@@ -1,6 +1,6 @@
 import { WandSparkles } from "lucide-react";
 import { Button } from "../ui";
-import { useEditor } from "../model/workspace";
+import { useEditor, useWorkspace } from "../model/workspace";
 import styles from "./player.module.css";
 
 const examples = {
@@ -11,8 +11,9 @@ const examples = {
   voice: "Видишь огни за рекой? Там мы и встретимся.",
 };
 export function EmptyShot() {
-  const { model, draft, updateDraft } = useEditor();
-  const voice = model.Kind === "voice";
+  const { kind, draft, updateDraft } = useEditor();
+  const {legacy}=useWorkspace();
+  const voice = kind === "voice";
   return (
     <div className={styles.empty}>
       <h2>{voice ? "Что скажет герой?" : "Что в кадре?"}</h2>
@@ -20,7 +21,7 @@ export function EmptyShot() {
         <Button
           onClick={() =>
             updateDraft({
-              Prompt: examples[model.Kind],
+              Prompt: examples[kind],
             })
           }
         >
@@ -28,7 +29,7 @@ export function EmptyShot() {
           Подставить пример
         </Button>
       ) : (
-        <p>Проверьте описание и нажмите «Создать»</p>
+        <p>{legacy?"Проверьте описание и нажмите «Создать»":"Описание сохранено в черновике."}</p>
       )}
     </div>
   );

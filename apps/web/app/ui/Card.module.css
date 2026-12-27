@@ -16,10 +16,10 @@
   font-size: var(--font-label);
 }
 :where(.panel) {
-  background: #191a1f;
+  background: var(--background);
   border-color: var(--border-control);
   border-radius: var(--radius-panel);
-  box-shadow: 0 6px 24px #0002;
+  box-shadow:var(--shadow-panel);
 }
 .interactive {
   position: relative;

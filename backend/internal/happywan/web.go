@@ -22,12 +22,25 @@ const webPrefix = "/api/happywan"
 const ownerCookie = "ff_happywan_owner"
 const sessionLifetime = 8 * time.Hour
 
+type ownerScopeKey struct{}
+
+func WithOwnerScope(r *http.Request, scope string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), ownerScopeKey{}, scope))
+}
+func ownerScope(r *http.Request) string {
+	scope, _ := r.Context().Value(ownerScopeKey{}).(string)
+	return scope
+}
+
 type Web struct {
 	workflow       *Workflow
+	providers      map[string]*Workflow
+	providerStates []ProviderInfo
 	passwordHash   [32]byte
 	hosts, origins map[string]bool
 	mu             sync.Mutex
 	tokenHash      [32]byte
+	accountScope   string
 	expires        time.Time
 	failed         int
 	failedReset    time.Time
@@ -44,6 +57,10 @@ func NewWeb(workflow *Workflow, password string, webPort, apiPort int) (*Web, er
 		return nil, errors.New("incomplete HappyWan owner configuration")
 	}
 	w := &Web{workflow: workflow, passwordHash: sha256.Sum256([]byte(password)), hosts: map[string]bool{}, origins: map[string]bool{}, wake: make(chan string, 1)}
+	w.providers = map[string]*Workflow{}
+	if workflow != nil {
+		w.providers[workflow.Client.provider()] = workflow
+	}
 	for _, host := range []string{"127.0.0.1", "localhost"} {
 		web := fmt.Sprintf("%s:%d", host, webPort)
 		api := fmt.Sprintf("%s:%d", host, apiPort)
@@ -54,14 +71,50 @@ func NewWeb(workflow *Workflow, password string, webPort, apiPort int) (*Web, er
 	return w, nil
 }
 
+type ProviderInfo struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Enabled    bool   `json:"enabled"`
+	Configured bool   `json:"configured"`
+	Reason     string `json:"reason,omitempty"`
+	Region     string `json:"region,omitempty"`
+}
+
+func (w *Web) SetProviders(states []ProviderInfo, flows map[string]*Workflow) {
+	w.providerStates = states
+	w.providers = flows
+}
+func (w *Web) selectFlow(id string) *Workflow {
+	if id == "" {
+		return w.workflow
+	}
+	return w.providers[id]
+}
+func (w *Web) flowForJob(j Job) *Workflow {
+	for _, flow := range w.providers {
+		if flow.Client.endpoint == j.Endpoint {
+			return flow
+		}
+	}
+	return nil
+}
+
 type webConfig struct {
-	Enabled       bool   `json:"enabled"`
-	Authenticated bool   `json:"authenticated"`
-	Region        string `json:"region"`
+	Providers       []ProviderInfo `json:"providers"`
+	DefaultProvider string         `json:"default_provider"`
+	Enabled         bool           `json:"enabled"`
+	Authenticated   bool           `json:"authenticated"`
+	Region          string         `json:"region"`
 }
 
 func (w *Web) config(r *http.Request) webConfig {
-	c := webConfig{Enabled: w.workflow != nil}
+	c := webConfig{Enabled: w.workflow != nil, Providers: w.providerStates, DefaultProvider: "openrouter"}
+	if c.Providers == nil {
+		c.Providers = []ProviderInfo{}
+		for id, f := range w.providers {
+			c.Providers = append(c.Providers, ProviderInfo{ID: id, Name: id, Enabled: true, Configured: true, Region: f.Client.region})
+		}
+	}
 	if c.Enabled {
 		c.Region = w.workflow.Client.region
 		c.Authenticated = w.auth(r)
@@ -76,7 +129,7 @@ func (w *Web) auth(r *http.Request) bool {
 	hash := sha256.Sum256([]byte(c.Value))
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return !w.expires.IsZero() && time.Now().Before(w.expires) && subtle.ConstantTimeCompare(hash[:], w.tokenHash[:]) == 1
+	return w.accountScope == ownerScope(r) && !w.expires.IsZero() && time.Now().Before(w.expires) && subtle.ConstantTimeCompare(hash[:], w.tokenHash[:]) == 1
 }
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -156,22 +209,28 @@ func (w *Web) login(out http.ResponseWriter, r *http.Request) {
 	}
 	token := rand.Text()
 	w.tokenHash = sha256.Sum256([]byte(token))
+	w.accountScope = ownerScope(r)
 	w.expires = now.Add(sessionLifetime)
 	w.failed = 0
 	w.mu.Unlock()
 	http.SetCookie(out, &http.Cookie{Name: ownerCookie, Value: token, Path: webPrefix, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime.Seconds())})
-	writeJSON(out, 200, webConfig{true, true, w.workflow.Client.region})
+	c := w.config(r)
+	c.Authenticated = true
+	writeJSON(out, 200, c)
 }
-func (w *Web) logout(out http.ResponseWriter) {
+func (w *Web) logout(out http.ResponseWriter, r *http.Request) {
 	w.mu.Lock()
 	w.tokenHash = [32]byte{}
+	w.accountScope = ""
 	w.expires = time.Time{}
 	w.mu.Unlock()
 	http.SetCookie(out, &http.Cookie{Name: ownerCookie, Path: webPrefix, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
-	writeJSON(out, 200, webConfig{true, false, w.workflow.Client.region})
+	writeJSON(out, 200, w.config(r))
 }
 
 type webInput struct {
+	Provider   string  `json:"provider,omitempty"`
+	Model      string  `json:"model,omitempty"`
 	Prompt     string  `json:"prompt"`
 	Ratio      string  `json:"ratio"`
 	Resolution string  `json:"resolution"`
@@ -185,16 +244,25 @@ func (v webInput) request() Request {
 	if v.Audio != nil {
 		audio = *v.Audio
 	}
-	return NewRequest(v.Prompt, v.Ratio, v.Resolution, v.Duration, audio, v.Media)
+	r := NewRequest(v.Prompt, v.Ratio, v.Resolution, v.Duration, audio, v.Media)
+	if v.Model != "" {
+		r.Model = v.Model
+	}
+	return r
 }
 
 type webQuote struct {
+	Provider          string `json:"provider"`
 	EstimatedMicroUSD int64  `json:"estimated_micro_usd"`
 	EstimatedUSD      string `json:"estimated_usd"`
 	Region            string `json:"region"`
 	Model             string `json:"model"`
 }
 type webJob struct {
+	Provider          string     `json:"provider"`
+	Model             string     `json:"model"`
+	GenerationID      string     `json:"generation_id,omitempty"`
+	ActualCost        *float64   `json:"actual_cost_usd,omitempty"`
 	ID                string     `json:"id"`
 	Status            string     `json:"status"`
 	TaskID            string     `json:"task_id,omitempty"`
@@ -209,6 +277,16 @@ type webJob struct {
 
 func expose(j Job) webJob {
 	value := webJob{ID: j.ID, Status: j.Status, TaskID: j.TaskID, RequestID: j.RequestID, EstimatedMicroUSD: j.EstimatedMicroUSD, Created: j.Created, Output: j.Output, UsageDuration: j.UsageDuration, LastError: j.LastError}
+	value.Provider = j.Provider
+	if value.Provider == "" {
+		value.Provider = "happywan"
+	}
+	value.Model = j.Model
+	if value.Model == "" {
+		value.Model = Model
+	}
+	value.GenerationID = j.GenerationID
+	value.ActualCost = j.ActualCost
 	if !j.LastPoll.IsZero() {
 		value.LastPoll = &j.LastPoll
 	}
@@ -220,12 +298,19 @@ func (w *Web) quote(out http.ResponseWriter, r *http.Request) {
 		fail(out, 400, "Некорректные параметры генерации")
 		return
 	}
-	cost, err := Quote(w.workflow.Client.region, v.request())
+	flow := w.selectFlow(v.Provider)
+	if flow == nil {
+		fail(out, 503, "Провайдер не настроен")
+		return
+	}
+	req := v.request()
+	normalizeRequest(flow, &req)
+	cost, err := flow.Client.quote(r.Context(), req)
 	if err != nil {
 		fail(out, 400, "Проверьте длительность, формат, разрешение, описание и тип референсов")
 		return
 	}
-	writeJSON(out, 200, webQuote{cost, fmt.Sprintf("%d.%06d", cost/1_000_000, cost%1_000_000), w.workflow.Client.region, Model})
+	writeJSON(out, 200, webQuote{flow.Client.provider(), cost, fmt.Sprintf("%d.%06d", cost/1_000_000, cost%1_000_000), flow.Client.region, req.Model})
 }
 func (w *Web) submit(out http.ResponseWriter, r *http.Request) {
 	var v struct {
@@ -237,18 +322,23 @@ func (w *Web) submit(out http.ResponseWriter, r *http.Request) {
 		fail(out, 400, "Некорректные параметры генерации")
 		return
 	}
-	req := v.request()
-	cost, err := Quote(w.workflow.Client.region, req)
-	if err != nil || v.Confirmed != cost {
-		fail(out, 400, "Проверьте параметры и подтвердите актуальную стоимость")
+	flow := w.selectFlow(v.Provider)
+	if flow == nil {
+		fail(out, 503, "Провайдер не настроен")
 		return
 	}
+	req := v.request()
+	normalizeRequest(flow, &req)
 	// Finish persisting a provider task ID even if the browser navigate/reloads.
 	// The provider HTTP request is bounded independently by Client timeout.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 35*time.Second)
 	defer cancel()
-	j, err := w.workflow.Submit(ctx, v.ID, req, v.Confirmed)
+	j, err := flow.Submit(ctx, v.ID, req, v.Confirmed)
 	if err != nil {
+		if j.ID == "" && (strings.Contains(err.Error(), "exact cost confirmation") || strings.Contains(err.Error(), "unsupported") || strings.Contains(err.Error(), "invalid frame") || strings.Contains(err.Error(), "price unavailable")) {
+			fail(out, 400, "Проверьте параметры и подтвердите актуальную стоимость")
+			return
+		}
 		msg := "Не удалось начать генерацию: проверьте лимит или незавершённую задачу"
 		if j.ID != "" {
 			v := expose(j)
@@ -339,7 +429,19 @@ func (w *Web) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 			fail(out, 400, "Некорректный запрос")
 			return
 		}
-		w.logout(out)
+		w.logout(out, r)
+	case path == "/models" && r.Method == "GET":
+		flow := w.selectFlow(r.URL.Query().Get("provider"))
+		if flow == nil {
+			fail(out, 503, "Провайдер не настроен")
+			return
+		}
+		models, err := flow.Client.Models(r.Context())
+		if err != nil {
+			fail(out, 503, "Каталог временно недоступен")
+			return
+		}
+		writeJSON(out, 200, map[string]any{"models": models})
 	case path == "/quote" && r.Method == "POST":
 		w.quote(out, r)
 	case path == "/jobs" && r.Method == "GET":
@@ -386,7 +488,9 @@ func (w *Web) advance(ctx context.Context, id string) {
 		return
 	}
 	// All errors remain retryable without another paid POST.
-	_, _ = w.workflow.Advance(ctx, id)
+	if flow := w.flowForJob(j); flow != nil {
+		_, _ = flow.Advance(ctx, id)
+	}
 }
 func (w *Web) scan(ctx context.Context) {
 	jobs, e := w.workflow.List()
@@ -420,5 +524,19 @@ func (w *Web) Run(ctx context.Context) {
 		case <-ticker.C:
 			w.scan(ctx)
 		}
+	}
+}
+
+func normalizeRequest(flow *Workflow, r *Request) {
+	if flow.Client.router {
+		r.Parameters.Resolution = strings.ToLower(r.Parameters.Resolution)
+		if r.Parameters.Resolution == "4k" {
+			r.Parameters.Resolution = "4K"
+		}
+		if r.Parameters.Resolution == "2k" {
+			r.Parameters.Resolution = "2K"
+		}
+	} else {
+		r.Parameters.Resolution = strings.ToUpper(r.Parameters.Resolution)
 	}
 }

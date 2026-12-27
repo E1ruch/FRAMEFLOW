@@ -111,15 +111,19 @@ type Output struct {
 	Code     string `json:"code"`
 }
 type Response struct {
-	Output    Output `json:"output"`
-	RequestID string `json:"request_id"`
-	Code      string `json:"code"`
-	Usage     struct {
+	GenerationID string   `json:"-"`
+	PollingURL   string   `json:"-"`
+	ActualCost   *float64 `json:"-"`
+	Output       Output   `json:"output"`
+	RequestID    string   `json:"request_id"`
+	Code         string   `json:"code"`
+	Usage        struct {
 		Duration float64 `json:"duration"`
 	} `json:"usage"`
 }
 
 type Client struct {
+	router                bool
 	endpoint, key, region string
 	api, media            *http.Client
 }
@@ -203,12 +207,15 @@ func (c *Client) Poll(ctx context.Context, id string) (Response, error) {
 // key and with no redirects. Both declared and actual length are bounded.
 func (c *Client) Download(ctx context.Context, raw string, w io.Writer) error {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || !resultHost.MatchString(u.Hostname()) || u.Port() != "" || u.User != nil || u.Fragment != "" {
+	if err != nil || (c.router && !c.routerURL(raw)) || (!c.router && (u.Scheme != "https" || !resultHost.MatchString(u.Hostname()) || u.Port() != "" || u.User != nil || u.Fragment != "")) {
 		return errors.New("unapproved result URL")
 	}
 	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if err != nil {
 		return errors.New("invalid result request")
+	}
+	if c.router {
+		req.Header.Set("Authorization", "Bearer "+c.key)
 	}
 	res, err := c.media.Do(req)
 	if err != nil {

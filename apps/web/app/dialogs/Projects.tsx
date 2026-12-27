@@ -1,3 +1,4 @@
+import styles from "./dialogs.module.css";
 import { Button, Input } from "../ui";
 import { useWorkspace } from "../model/workspace";
 
@@ -19,24 +20,30 @@ export function CreateForm() {
         });
       }}
     >
-      <Input
-        disabled={busy}
-        autoFocus
-        name="name"
-        aria-label="Название"
-        required
-        maxLength={100}
-        placeholder="Введите название"
-        defaultValue={
-          panel === "episode" ? "Серия " + (project.Episodes.length + 1) : ""
-        }
-      />
-      <Button disabled={busy} type="submit" variant="primary">
-        {busy ? "Создаём…" : "Создать"}
-      </Button>
-      <Button disabled={busy} onClick={close}>
-        Отмена
-      </Button>
+      <label>
+        Название
+        <Input
+          disabled={busy}
+          name="name"
+          aria-label="Название"
+          required
+          maxLength={100}
+          placeholder={
+            panel === "episode" ? "Название серии" : "Название сериала"
+          }
+          defaultValue={
+            panel === "episode" ? "Серия " + (project.Episodes.length + 1) : ""
+          }
+        />
+      </label>
+      <div className={styles.footer}>
+        <Button disabled={busy} variant="secondary" onClick={close}>
+          Отмена
+        </Button>
+        <Button disabled={busy} type="submit" variant="primary">
+          {busy ? "Создаём…" : "Создать"}
+        </Button>
+      </div>
     </form>
   );
 }

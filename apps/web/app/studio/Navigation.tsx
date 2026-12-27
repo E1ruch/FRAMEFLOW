@@ -1,12 +1,19 @@
 import { ProjectSelect } from "../shared/ProjectSelect";
 import styles from "./studio.module.css";
 import { Button } from "../ui";
-import { Plus, Film, Mic } from "lucide-react";
+import {
+  Plus,
+  Film,
+  Mic,
+  ChevronDown,
+  Clapperboard,
+  Folder,
+} from "lucide-react";
 import { modes } from "../model/catalog";
 import { useWorkspace, useEditor } from "../model/workspace";
 
 export function ModeSwitch() {
-  const { model, selectMode } = useEditor();
+  const { kind: currentKind, selectMode } = useEditor();
   return (
     <div className={styles.modeSwitch} role="group" aria-label="Тип результата">
       {modes.map(({ label, kind }) => {
@@ -14,7 +21,7 @@ export function ModeSwitch() {
         return (
           <Button
             key={kind}
-            aria-pressed={model.Kind === kind}
+            aria-pressed={currentKind === kind}
             onClick={() => selectMode(kind)}
           >
             <Icon size={15} />
@@ -39,7 +46,12 @@ export function Navigation() {
   return (
     <nav className={styles.navigation} aria-label="Проект">
       <div className={styles.project}>
-        <ProjectSelect />
+        <span>Сериал</span>
+        <div className={styles.picker}>
+          <Folder size={17} />
+          <ProjectSelect />
+          <ChevronDown size={15} />
+        </div>
         <Button
           aria-label="Создать сериал"
           title="Создать сериал"
@@ -76,8 +88,9 @@ export function Navigation() {
             aria-current={episode === x ? "true" : undefined}
             onClick={() => choose(x.ID)}
           >
-            <span>{x.Name}</span>
-            <small>{x.Shots.length}</small>
+            <Clapperboard size={16} />
+            <span title={x.Name}>{x.Name}</span>
+            <small title="Количество кадров">{x.Shots.length}</small>
           </Button>
         ))}
       </div>
