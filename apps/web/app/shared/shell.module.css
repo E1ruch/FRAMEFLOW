@@ -280,3 +280,5 @@
 .realVideo { display:flex; align-items:center; gap:6px; min-height:32px; border:1px solid var(--border); padding:0 10px; border-radius:8px; color:var(--text); font-size:12px; font-weight:550; white-space:nowrap; text-decoration:none; }
 .realVideo:hover { background:var(--control); }
 @media(max-width:900px) { .realVideo { width:32px; padding:0; justify-content:center; flex-shrink:0; } .realVideo span { display:none; } }
+.credit {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;font-weight:550;font-variant-numeric:tabular-nums;padding:7px 10px;border-radius:10px;background:var(--control);}
+@media(max-width:540px){.credit {padding:5px;font-size:11px;gap:3px}.credit svg{display:none}}

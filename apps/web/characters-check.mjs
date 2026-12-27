@@ -100,7 +100,7 @@ try {
         });
       if (path.endsWith("/quote")) {
         quote = route.request().postDataJSON();
-        if (rejectQuote) {
+        if (legacy && rejectQuote) {
           rejectQuote = false;
           return route.fulfill({
             status: 503,
@@ -298,45 +298,34 @@ try {
     await chip.waitFor();
     quote = submission = undefined;
     await field.fill("Вечер");
-    if (demo) await click("Видео с фото · 2");
-    else {
-      await button("Видео с фото · 2").waitFor();
-      await field.press("Control+Enter");
-    }
-    await page.getByText("2. Локация · Крыша").waitFor();
-    assert.equal(
-      await page.getByLabel("Модель видео").locator("option").count(),
-      1,
-    );
-    assert.ok(
-      await page
-        .locator("main")
-        .evaluate((el) => el.scrollWidth <= el.clientWidth),
-    );
-    assert.equal(quote, undefined);
-    if (!demo) {
+    if (demo) {
+      await click("Видео с фото · 2");
+      await page.getByText("2. Локация · Крыша").waitFor();
       await click("Рассчитать");
       await page.getByText("Расчёт недоступен").waitFor();
+      await click("Рассчитать");
+      await page.getByRole("checkbox", { name: /Подтверждаю платный/ }).check();
+      await click("Создать видео");
+      await button("Вернуться в студию").click();
+    } else {
+      await button("Создать $0.12").waitFor();
+      assert.equal(quote.reference_count, 2);
+      assert.equal(quote.media, undefined);
+      assert.equal(submission, undefined);
+      await field.press("Control+Enter");
+      await page.getByRole("link", { name: "Видео и история" }).waitFor();
     }
-    await click("Рассчитать");
-    const consent = page.getByRole("checkbox", { name: /Подтверждаю платный/ });
-    await consent.waitFor();
-    assert.equal(submission, undefined);
-    assert.ok(await button("Создать видео").isDisabled());
     assert.match(
-      quote.prompt,
+      submission.prompt,
       /Image 1 — Персонаж · Мира\nImage 2 — Локация · Крыша/,
     );
-    assert.equal(quote.media.length, 2);
-    assert.notEqual(quote.media[0].url, quote.media[1].url);
-    for (const ref of quote.media) {
+    assert.equal(submission.media.length, 2);
+    assert.notEqual(submission.media[0].url, submission.media[1].url);
+    for (const ref of submission.media) {
       assert.equal(ref.type, "reference_image");
       assert.ok(ref.url.startsWith("data:image/jpeg;base64,"));
     }
-    await consent.check();
-    await click("Создать видео");
-    await button("Вернуться в студию").click();
-    assert.deepEqual(submission.media, quote.media);
+    if (demo) assert.deepEqual(submission.media, quote.media);
     assert.equal(submission.confirmed_micro_usd, 120000);
     assert.ok(
       await page.evaluate(

@@ -167,6 +167,12 @@ func (c *Client) Models(ctx context.Context) ([]ModelInfo, error) {
 	return list, nil
 }
 func (c *Client) quote(ctx context.Context, r Request) (int64, error) {
+	return c.estimate(ctx, r, 0)
+}
+func (c *Client) estimate(ctx context.Context, r Request, photoCount int) (int64, error) {
+	if photoCount < 0 || photoCount > maxReferences || (photoCount > 0 && (!c.router || len(r.Input.Media) > 0)) {
+		return 0, errors.New("invalid reference count")
+	}
 	if !c.router {
 		return Quote(c.region, r)
 	}
@@ -179,12 +185,19 @@ func (c *Client) quote(ctx context.Context, r Request) (int64, error) {
 	}
 	for _, m := range models {
 		if m.ID == r.Model {
-			return routerPrice(m, r)
+			return routerEstimate(m, r, photoCount)
 		}
 	}
 	return 0, errors.New("model unavailable")
 }
 func routerPrice(m routerModel, r Request) (int64, error) {
+	return routerEstimate(m, r, 0)
+}
+func routerEstimate(m routerModel, r Request, photoCount int) (int64, error) {
+	if photoCount > m.referenceLimit() {
+		return 0, errors.New("unsupported references")
+	}
+	imageCount := len(r.Input.Media) + photoCount
 	p := r.Parameters
 	if p.Duration < 1 || p.Duration > 45 || !slices.Contains(m.Durations, p.Duration) || !slices.Contains(m.Resolutions, p.Resolution) || !slices.Contains(m.Ratios, p.Ratio) || strings.TrimSpace(r.Input.Prompt) == "" || len([]rune(r.Input.Prompt)) > 4000 {
 		return 0, errors.New("unsupported parameters")
@@ -202,7 +215,7 @@ func routerPrice(m routerModel, r Request) (int64, error) {
 		if required != "text" && required != "image" {
 			return 0, errors.New("required media unsupported")
 		}
-		if required == "image" && len(r.Input.Media) == 0 {
+		if required == "image" && imageCount == 0 {
 			return 0, errors.New("image required")
 		}
 	}
@@ -308,7 +321,7 @@ func routerPrice(m routerModel, r Request) (int64, error) {
 	if rate <= 0 {
 		return 0, errors.New("price unavailable")
 	}
-	amount := math.Max(minimum, rate*float64(p.Duration)+imageFee*float64(len(r.Input.Media)))
+	amount := math.Max(minimum, rate*float64(p.Duration)+imageFee*float64(imageCount))
 	if amount <= 0 || amount > 10000 {
 		return 0, errors.New("invalid estimated cost")
 	}
@@ -511,4 +524,41 @@ func (c *Client) KeyInfo(ctx context.Context) (KeyInfo, error) {
 		return KeyInfo{}, errors.New("invalid key response")
 	}
 	return *result.Data, nil
+}
+
+// Balance is optional. Some inference keys cannot read account-wide credits.
+func (c *Client) Balance(ctx context.Context) *float64 {
+	if !c.router || c.endpoint != "https://openrouter.ai" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, e := http.NewRequestWithContext(ctx, "GET", c.endpoint+"/api/v1/credits", nil)
+	if e != nil {
+		return nil
+	}
+	req.Header.Set("Authorization", "Bearer "+c.key)
+	res, e := c.api.Do(req)
+	if e != nil {
+		return nil
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil
+	}
+	var result struct {
+		Data struct {
+			Credits *float64 `json:"total_credits"`
+			Usage   *float64 `json:"total_usage"`
+		} `json:"data"`
+	}
+	b, e := io.ReadAll(io.LimitReader(res.Body, 65537))
+	if e != nil || len(b) > 65536 || json.Unmarshal(b, &result) != nil || result.Data.Credits == nil || result.Data.Usage == nil {
+		return nil
+	}
+	balance := *result.Data.Credits - *result.Data.Usage
+	if math.IsInf(balance, 0) {
+		return nil
+	}
+	return &balance
 }

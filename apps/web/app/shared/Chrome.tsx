@@ -1,3 +1,4 @@
+import { Balance } from "../video/Balance";
 import { RetryButton } from "./RetryButton";
 import shell from "./shell.module.css";
 import { Button } from "../ui";
@@ -17,10 +18,11 @@ export function Brand() {
 export function Account() {
   const {
     navigation: { open },
-    data, legacy, session,
+    data, legacy, session, videoConnection,
   } = useWorkspace();
   return (
     <div className={shell.right}>
+      {!legacy && session.user && videoConnection.connection.data?.key && !videoConnection.connection.isError && <Balance id={session.user.id} limit={videoConnection.connection.data.key.limit_remaining}/>}
       {legacy&&<a href="/admin" className={shell.realVideo} aria-label="Реальные видео" title="Реальные видео"><Film size={16}/><span>Реальные видео</span></a>}
       {legacy&&<Button className={shell.demo} title="Справка о демо" aria-label="Справка о демо" onClick={() => open("help")}>
         <CircleHelp />

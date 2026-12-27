@@ -84,6 +84,11 @@ func TestBYOKKeyAndAccountIsolation(t *testing.T) {
 				t.Fatal("invalid provider auth")
 			}
 			switch r.URL.Path {
+			case "/api/v1/credits":
+				if key != keyA {
+					return mockReply(403, ""), nil
+				}
+				return mockReply(200, `{"data":{"total_credits":10,"total_usage":1.25}}`), nil
 			case "/api/v1/key":
 				if key == invalidKey {
 					return mockReply(401, ""), nil
@@ -133,6 +138,11 @@ func TestBYOKKeyAndAccountIsolation(t *testing.T) {
 			t.Fatal(r.Code, r.Body.String())
 		}
 	}
+	for cookie, want := range map[*http.Cookie]string{first: "8.75", second: "null"} {
+		if r := byokRequest(settings, "GET", "/api/account/openrouter?balance=1", "", cookie); r.Code != 200 || !strings.Contains(r.Body.String(), `"balance_usd":`+want) {
+			t.Fatal(r.Code, r.Body.String())
+		}
+	}
 	if string(keys["alice"].Ciphertext) == keyA || strings.Contains(string(keys["alice"].Ciphertext), keyA) {
 		t.Fatal("plaintext stored")
 	}
@@ -148,6 +158,13 @@ func TestBYOKKeyAndAccountIsolation(t *testing.T) {
 		t.Fatal(r.Code, r.Body.String())
 	}
 	payload := `{"provider":"openrouter","model":"x-ai/grok-imagine-video-1.5-lite","prompt":"scene","ratio":"9:16","resolution":"720p","duration":5,"audio":true`
+	preview := strings.Replace(payload, `"prompt":"scene"`, `"reference_count":0`, 1)
+	if r := byokRequest(video, "POST", "/api/video/quote", preview+"}", first); r.Code != 200 || !strings.Contains(r.Body.String(), "150000") || posts != 0 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r := byokRequest(video, "POST", "/api/video/jobs", preview+`,"id":"bad","confirmed_micro_usd":150000}`, first); r.Code != 400 || posts != 0 {
+		t.Fatal("preview was accepted for submit")
+	}
 	if r := byokRequest(video, "POST", "/api/video/quote", payload+"}", first); r.Code != 200 || !strings.Contains(r.Body.String(), "150000") {
 		t.Fatal(r.Code, r.Body.String())
 	}

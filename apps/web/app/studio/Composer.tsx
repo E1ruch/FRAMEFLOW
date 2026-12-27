@@ -1,6 +1,6 @@
 import { videoScene, type Scene } from "../happywan/scene";
-import { useRouter } from "next/navigation";
-import { handoffVideo } from "../video/api";
+import { ModelIcon, shortName } from "../video/ModelIcon";
+import { useGeneration, dollars } from "../video/useGeneration";
 import { useEffect, useId, useState } from "react";
 import { References } from "./References";
 import { Prompt } from "./Prompt";
@@ -22,7 +22,7 @@ import { PopoverMenu, type MenuOption } from "./PopoverMenu";
 import { moves } from "../dialogs/Camera";
 
 type MenuKind = "camera" | "format" | "model" | "resolution" | "duration";
-export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
+export function Composer({ onVideo }: { onVideo: (scene: Scene) => void }) {
   const {
     model,
     kind,
@@ -39,21 +39,39 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
     navigation: { open, pending, shot, setViewedTake, panel },
     commands: { busy, send },
     data: { State: state, Models: models },
-    legacy, session, videoConnection,
+    legacy,
+    session,
+    videoConnection,
   } = useWorkspace();
-  const router=useRouter();
-  const [videoModelID,setVideoModelID]=useState("");
-  const [videoResolution,setVideoResolution]=useState("");
-  const [videoDuration,setVideoDuration]=useState(0);
-  const [videoRatio,setVideoRatio]=useState("");
-  const [handoffError,setHandoffError]=useState("");
-  const photoCount = kind === "video" ? [...cast, ...places].reduce((n,item) => n + item.photos.length, 0) : 0;
-  const realModels=videoConnection.models.filter(m=>!photoCount||(m.reference_limit||0)>=photoCount);
-  const realModel=realModels.find(m=>m.id===videoModelID)||realModels[0];
-  const real=(!legacy&&kind==="video")?realModel:undefined;
-  const ratio=real?.ratios.includes(videoRatio)?videoRatio:real?.ratios.includes(draft.Format==="wide"?"16:9":"9:16")?(draft.Format==="wide"?"16:9":"9:16"):real?.ratios[0];
-  const resolution=real?.resolutions.includes(videoResolution)?videoResolution:real?.resolutions[0];
-  const duration=real?.durations.includes(videoDuration)?videoDuration:real?.durations[0];
+
+  const [videoModelID, setVideoModelID] = useState("");
+  const [videoResolution, setVideoResolution] = useState("");
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoRatio, setVideoRatio] = useState("");
+
+  const photoCount =
+    kind === "video"
+      ? [...cast, ...places].reduce((n, item) => n + item.photos.length, 0)
+      : 0;
+  const realModels = videoConnection.models.filter(
+    (m) => !photoCount || (m.reference_limit || 0) >= photoCount,
+  );
+  const realModel =
+    realModels.find((m) => m.id === videoModelID) || realModels[0];
+  const real = !legacy && kind === "video" ? realModel : undefined;
+  const ratio = real?.ratios.includes(videoRatio)
+    ? videoRatio
+    : real?.ratios.includes(draft.Format === "wide" ? "16:9" : "9:16")
+      ? draft.Format === "wide"
+        ? "16:9"
+        : "9:16"
+      : real?.ratios[0];
+  const resolution = real?.resolutions.includes(videoResolution)
+    ? videoResolution
+    : real?.resolutions[0];
+  const duration = real?.durations.includes(videoDuration)
+    ? videoDuration
+    : real?.durations[0];
   const [menu, setMenu] = useState<{
     kind: MenuKind;
     anchor: HTMLButtonElement;
@@ -101,46 +119,95 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
       };
     },
   );
-  const formatOptions: MenuOption[] = real ? real.ratios.map(r=>({id:r,label:r,checked:ratio===r,choose:()=>{setVideoRatio(r);if(r==="16:9"||r==="9:16")updateDraft({Format:r==="16:9"?"wide":"tall"});}})) : ["wide", "tall"].map((format, i) => ({
-    id: format,
-    label: i ? "9:16 · Вертикальное" : "16:9 · Горизонтальное",
-    icon: (
-      <RectangleHorizontal
-        size={16}
-        style={i ? { transform: "rotate(90deg)" } : undefined}
-      />
-    ),
-    checked: draft.Format === format,
-    choose: () => updateDraft({ Format: format }),
-  }));
-  const modelOptions: MenuOption[] = real ? realModels.map(m=>({id:m.id,label:m.name,checked:m.id===real.id,choose:()=>setVideoModelID(m.id)})) : models
-    .filter((x) => x.Kind === kind)
-    .map((x) => ({
-      id: x.ID,
-      label: x.Name,
-      icon: kind === "voice" ? <AudioLines size={16} /> : <Box size={16} />,
-      detail: (
-        <>
-          <Coins size={14} aria-hidden="true" />
-          {x.Price}
-        </>
-      ),
-      accessibleLabel: x.Name + ", тестовых токенов: " + x.Price,
-      checked: model?.ID === x.ID,
-      choose: () => updateDraft({ Model: x.ID }),
-    }));
+  const formatOptions: MenuOption[] = real
+    ? real.ratios.map((r) => ({
+        id: r,
+        label: r,
+        checked: ratio === r,
+        choose: () => {
+          setVideoRatio(r);
+          if (r === "16:9" || r === "9:16")
+            updateDraft({ Format: r === "16:9" ? "wide" : "tall" });
+        },
+      }))
+    : ["wide", "tall"].map((format, i) => ({
+        id: format,
+        label: i ? "9:16 · Вертикальное" : "16:9 · Горизонтальное",
+        icon: (
+          <RectangleHorizontal
+            size={16}
+            style={i ? { transform: "rotate(90deg)" } : undefined}
+          />
+        ),
+        checked: draft.Format === format,
+        choose: () => updateDraft({ Format: format }),
+      }));
+  const modelOptions: MenuOption[] = real
+    ? realModels.map((m) => ({
+        id: m.id,
+        label: shortName(m),
+        icon: <ModelIcon id={m.id} />,
+        checked: m.id === real.id,
+        choose: () => setVideoModelID(m.id),
+      }))
+    : models
+        .filter((x) => x.Kind === kind)
+        .map((x) => ({
+          id: x.ID,
+          label: x.Name,
+          icon: kind === "voice" ? <AudioLines size={16} /> : <Box size={16} />,
+          detail: (
+            <>
+              <Coins size={14} aria-hidden="true" />
+              {x.Price}
+            </>
+          ),
+          accessibleLabel: x.Name + ", тестовых токенов: " + x.Price,
+          checked: model?.ID === x.ID,
+          choose: () => updateDraft({ Model: x.ID }),
+        }));
   const choices =
     menu?.kind === "camera"
       ? cameraOptions
       : menu?.kind === "format"
         ? formatOptions
-        : menu?.kind==="duration"&&real?real.durations.map(d=>({id:String(d),label:d+" с",checked:duration===d,choose:()=>setVideoDuration(d)}))
-        : menu?.kind==="resolution"&&real?real.resolutions.map(r=>({id:r,label:r.toUpperCase(),checked:resolution===r,choose:()=>setVideoResolution(r)}))
-        : modelOptions;
+        : menu?.kind === "duration" && real
+          ? real.durations.map((d) => ({
+              id: String(d),
+              label: d + " с",
+              checked: duration === d,
+              choose: () => setVideoDuration(d),
+            }))
+          : menu?.kind === "resolution" && real
+            ? real.resolutions.map((r) => ({
+                id: r,
+                label: r.toUpperCase(),
+                checked: resolution === r,
+                choose: () => setVideoResolution(r),
+              }))
+            : modelOptions;
   const prompt = draft.Prompt + promptSuffix;
-  const excess = prompt.length - 4000;
+  const scene =
+    real && photoCount
+      ? videoScene(prompt, draft.Format, cast, places)
+      : undefined;
+  const fullPrompt = prompt + (scene?.suffix || "");
+  const excess = Array.from(fullPrompt).length - 4000;
+  const generation = useGeneration(
+    session.user?.id || "",
+    real && duration && resolution && ratio && !materialsPending
+      ? {
+          model: real.id,
+          ratio,
+          duration,
+          resolution,
+          audio: !!real.audio,
+          reference_count: photoCount,
+        }
+      : undefined,
+  );
   const disabled =
-    (!legacy ? !real : !model) ||
+    (!legacy ? !real || generation.blocked : !model) ||
     materialsPending ||
     excess > 0 ||
     !draft.Prompt.trim() ||
@@ -148,19 +215,13 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
     busy ||
     (legacy && state.Available < (model?.Price || 0));
   const run = () => {
-    if(disabled)return;
-    if(!legacy){
-      if(!session.user||!real||!ratio||!resolution||!duration)return;
-      if (photoCount) {
-        onVideo({...videoScene(prompt, draft.Format, cast, places), ratio,
-          settings:{models:{openrouter:real.id}, resolution, duration, audio:real.audio}});
-        return;
-      }
-      try{handoffVideo(session.user.id,{prompt,model:real.id,ratio,resolution,duration,audio:real.audio});router.push("/video");}
-      catch{setHandoffError("Не удалось сохранить описание для расчёта. Повторите попытку.");}
+    if (disabled) return;
+    if (!legacy) {
+      closeMenu(false);
+      void generation.submit(fullPrompt, scene);
       return;
     }
-    if(!model)return;
+    if (!model) return;
     closeMenu(false);
     void send(
       {
@@ -222,7 +283,21 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
           Только имена и названия без описаний
         </label>
       ) : null}
-      {handoffError&&<p role="alert">{handoffError}</p>}
+      {real && photoCount > 0 && (
+        <div className={styles.feedback}>
+          В OpenRouter вместе с описанием отправятся фото · {photoCount}
+        </div>
+      )}
+      {real && generation.quoteFailed && (
+        <div role="alert" className={styles.feedback}>
+          Цена недоступна <Button onClick={generation.retry}>Повторить</Button>
+        </div>
+      )}
+      {!legacy && generation.notice && (
+        <div role="status" className={styles.feedback}>
+          {generation.notice} <a href="/video">Видео и история</a>
+        </div>
+      )}
       {excess > 0 && (
         <p role="alert">
           Сократите описание на {excess} симв. или уберите часть материалов.
@@ -258,37 +333,80 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
                 ) : (
                   <RectangleVertical size={17} />
                 )}
-                <span>{real?ratio:draft.Format === "wide" ? "16:9 · 5 с" : "9:16 · 5 с"}</span>
+                <span>
+                  {real
+                    ? ratio
+                    : draft.Format === "wide"
+                      ? "16:9 · 5 с"
+                      : "9:16 · 5 с"}
+                </span>
                 <ChevronDown size={14} />
               </Button>
             )}
-            {real&&<>
-              <Button className={styles.control} aria-label="Разрешение видео" {...buttonMenuProps("resolution")}><span>{resolution?.toUpperCase()}</span><ChevronDown size={14}/></Button>
-              <Button className={styles.control} aria-label="Длительность видео" {...buttonMenuProps("duration")}><span>{duration} с</span><ChevronDown size={14}/></Button>
-            </>}
+            {real && (
+              <>
+                <Button
+                  className={styles.control}
+                  aria-label="Разрешение видео"
+                  {...buttonMenuProps("resolution")}
+                >
+                  <span>{resolution?.toUpperCase()}</span>
+                  <ChevronDown size={14} />
+                </Button>
+                <Button
+                  className={styles.control}
+                  aria-label="Длительность видео"
+                  {...buttonMenuProps("duration")}
+                >
+                  <span>{duration} с</span>
+                  <ChevronDown size={14} />
+                </Button>
+              </>
+            )}
           </div>
         )}
         <div className={styles.generate}>
-          {(legacy && model || real) && (
+          {((legacy && model) || real) && (
             <Button
               className={styles.model}
-              aria-label={real?.name||model?.Name}
-              title={"Модель · " + (real?.name||model?.Name)}
+              aria-label={real ? shortName(real) : model?.Name}
+              title={"Модель · " + (real?.name || model?.Name)}
               {...buttonMenuProps("model")}
             >
-              {kind === "voice" ? <AudioLines size={17} /> : <Box size={17} />}
-              <span>{real?.name||model?.Name}</span> <ChevronDown size={15} />
+              {real ? (
+                <ModelIcon id={real.id} />
+              ) : kind === "voice" ? (
+                <AudioLines size={17} />
+              ) : (
+                <Box size={17} />
+              )}
+              <span>{real ? shortName(real) : model?.Name}</span>{" "}
+              <ChevronDown size={15} />
             </Button>
           )}
           {legacy && photoCount > 0 && (
-            <Button className={styles.submit} disabled={materialsPending || busy || pending}
-              onClick={() => onVideo(videoScene(prompt, draft.Format, cast, places))}>
+            <Button
+              className={styles.submit}
+              disabled={materialsPending || busy || pending}
+              onClick={() =>
+                onVideo(videoScene(prompt, draft.Format, cast, places))
+              }
+            >
               Видео с фото · {photoCount}
             </Button>
           )}
           {!legacy && !real && (
             <small className={styles.generationNotice}>
-              {kind==="voice"?"Голос не подключён":videoConnection.catalog.isFetching&&videoConnection.connection.data?.configured?"Загружаем модели…":videoConnection.connection.data?.configured?photoCount?"Нет модели для всех фото":"Нет доступных моделей":"Генерация не подключена"}
+              {kind === "voice"
+                ? "Голос не подключён"
+                : videoConnection.catalog.isFetching &&
+                    videoConnection.connection.data?.configured
+                  ? "Загружаем модели…"
+                  : videoConnection.connection.data?.configured
+                    ? photoCount
+                      ? "Нет модели для всех фото"
+                      : "Нет доступных моделей"
+                    : "Генерация не подключена"}
             </small>
           )}
           <Button
@@ -296,7 +414,9 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
             disabled={disabled}
             title={
               !legacy
-                ? real?"Перейти к расчёту стоимости — без отправки запроса":"Подключите генерацию в настройках профиля"
+                ? real
+                  ? "Запустить генерацию в OpenRouter по указанной оценке · Ctrl+Enter / Cmd+Enter"
+                  : "Подключите генерацию в настройках профиля"
                 : state.Available < (model?.Price || 0)
                   ? "Недостаточно тестовых токенов"
                   : !draft.Prompt.trim()
@@ -306,12 +426,27 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
             onClick={run}
           >
             <span>
-              {real?photoCount?"Видео с фото · "+photoCount:"К расчёту":pending
-                ? "Создаём…"
-                : state.Available < (model?.Price || 0)
-                  ? "Лимит"
-                  : legacy && photoCount ? "Демо" : "Создать"}
+              {real
+                ? generation.sending
+                  ? "Отправляем…"
+                  : "Создать"
+                : pending
+                  ? "Создаём…"
+                  : state.Available < (model?.Price || 0)
+                    ? "Лимит"
+                    : legacy && photoCount
+                      ? "Демо"
+                      : "Создать"}
             </span>
+            {real && (
+              <small aria-live="polite">
+                {generation.price
+                  ? dollars(generation.price / 1e6)
+                  : generation.quoteFailed
+                    ? "—"
+                    : "…"}
+              </small>
+            )}
             {legacy && model && (
               <small title="Стоимость в тестовых токенах">
                 <Coins size={14} />
@@ -332,16 +467,22 @@ export function Composer({onVideo}: {onVideo: (scene: Scene) => void}) {
               ? "Движение камеры"
               : menu.kind === "format"
                 ? "Формат видео"
-                : menu.kind==="resolution"?"Разрешение":menu.kind==="duration"?"Длительность":"Модель"
+                : menu.kind === "resolution"
+                  ? "Разрешение"
+                  : menu.kind === "duration"
+                    ? "Длительность"
+                    : "Модель"
           }
           note={
             menu.kind === "camera"
               ? legacy
                 ? "Добавляет подсказку к описанию. В демо видео статично."
                 : "Добавляет движение камеры в описание."
-              : real?"Стоимость будет рассчитана перед запуском.":menu.kind === "format"
-                ? "Тестовое видео · 5 секунд"
-                : "Тестовая цена за дубль"
+              : real
+                ? undefined
+                : menu.kind === "format"
+                  ? "Тестовое видео · 5 секунд"
+                  : "Тестовая цена за дубль"
           }
           options={choices}
           onClose={closeMenu}

@@ -25,8 +25,5 @@ export function useVideoConnection(id:string,enabled:boolean){
   return {connection,catalog,models:catalog.isError||connection.isError||!connection.data?.available||!connection.data?.configured||!connection.data?.key?[]:catalog.data||[]};
 }
 
-// Explicit handoff from the shot composer; the independent video journal is not a shot take.
-export function handoffVideo(id:string,input:{prompt:string;model:string;ratio:string;resolution:string;duration:number;audio:boolean}){
-  const {model,...rest}=input;
-  localStorage.setItem("frameflow-account-video-draft:"+id,JSON.stringify({...rest,models:{openrouter:model}}));
-}
+export const pendingKey=(id:string)=>"frameflow-account-video-unresolved:"+id;
+export const balanceKey=(id:string)=>["openrouter-balance",id] as const;

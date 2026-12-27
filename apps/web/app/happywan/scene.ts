@@ -63,6 +63,24 @@ async function encodePhoto(blob: Blob, label: string) {
   }
 }
 
+export async function preparePhotos(photos: Scene["photos"]) {
+  if (!photos.length || photos.length > 50)
+    throw new Error("Для генерации выберите от 1 до 50 фотографий в студии.");
+  let size = 0;
+  const result = [];
+  for (const { blob, label } of photos) {
+    const photo = await encodePhoto(blob, label);
+
+    size += photo.url.length;
+    if (size > 8 * 1024 * 1024)
+      throw new Error(
+        "Размер вложений превышает 8 МиБ. Выберите меньше фотографий в студии.",
+      );
+    result.push(photo);
+  }
+  return result;
+}
+
 export function useReferences(scene?: Scene) {
   const [media, setMedia] =
     useState<Awaited<ReturnType<typeof encodePhoto>>[]>();
@@ -71,32 +89,17 @@ export function useReferences(scene?: Scene) {
   useEffect(() => {
     if (!scene) return;
     let cancelled = false;
-    async function prepare(photos: Scene["photos"]) {
-      if (!photos.length || photos.length > 50)
-        throw new Error(
-          "Для генерации выберите от 1 до 50 фотографий в студии.",
-        );
-      let size = 0;
-      const result = [];
-      for (const { blob, label } of photos) {
-        const photo = await encodePhoto(blob, label);
-        if (cancelled) return;
-        size += photo.url.length;
-        if (size > 8 * 1024 * 1024)
-          throw new Error(
-            "Размер вложений превышает 8 МиБ. Выберите меньше фотографий в студии.",
+    preparePhotos(scene.photos)
+      .then((result) => {
+        if (!cancelled) setMedia(result);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(
+            (err.constructor === Error && err.message) ||
+              "Не удалось подготовить фото. Проверьте вложения в студии.",
           );
-        result.push(photo);
-      }
-      setMedia(result);
-    }
-    prepare(scene.photos).catch((err) => {
-      if (!cancelled)
-        setError(
-          (err.constructor === Error && err.message) ||
-            "Не удалось подготовить фото. Проверьте вложения в студии.",
-        );
-    });
+      });
     return () => {
       cancelled = true;
     };

@@ -229,6 +229,16 @@ func (m *byokManager) settings(out http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
+		if r.URL.Query().Get("balance") == "1" {
+			var balance *float64
+			if m.enabled() {
+				if client, err := m.client(r.Context(), user.ID); err == nil {
+					balance = client.Balance(r.Context())
+				}
+			}
+			accountJSON(out, 200, map[string]*float64{"balance_usd": balance})
+			return
+		}
 		st, e := m.status(r.Context(), user.ID)
 		if e != nil {
 			accountError(out, 503, "Настройки недоступны")

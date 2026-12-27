@@ -7,9 +7,10 @@ const users=[{id:"byok-a",username:"Автор A",email:"a@example.test"},{id:"b
 const connected=[false,false], jobs=[[],[]];
 let signed=false,current=0,quoteCalls=0,submitCalls=0,modelLoads=0;
 const errors=[];
+let failQuote=true,loseResponse=false;
 const models=[
- {id:"mock/first",name:"Первый видео",provider:"openrouter",durations:[5,8],resolutions:["720p","1080p"],ratios:["9:16","16:9"],audio:true,frame_images:[],reference_limit:0,pricing_available:true},
- {id:"mock/second",name:"Второй видео",provider:"openrouter",durations:[6,10],resolutions:["480p","720p"],ratios:["16:9","9:16"],audio:false,frame_images:[],reference_limit:0,pricing_available:true},
+ {id:"x-ai/grok-imagine-video-1.5-lite",name:"SpaceXSI: Grok Imagine Video 1.5 Lite",provider:"openrouter",durations:[5,8],resolutions:["720p","1080p"],ratios:["9:16","16:9"],audio:true,frame_images:[],reference_limit:0,pricing_available:true},
+ {id:"bytedance/seedance-2.6-flash",name:"ByteDance: Seedance 2.6 Flash",provider:"openrouter",durations:[6,10],resolutions:["480p","720p"],ratios:["16:9","9:16"],audio:false,frame_images:[],reference_limit:0,pricing_available:true},
  {id:"mock/unpriced",name:"Непроверенная модель",provider:"openrouter",durations:[5],resolutions:["720p"],ratios:["16:9"],audio:false,frame_images:[],pricing_available:false},
 ];
 try{
@@ -34,6 +35,7 @@ try{
     if(req.postDataJSON().api_key!==syntheticKey)return respond({error:"Ключ не принят: "+req.postDataJSON().api_key},400);
     connected[current]=true;
    } else if(method==="DELETE")connected[current]=false;
+   if(req.url().includes("balance=1"))return respond({balance_usd:loseResponse?null:9.75});
    return respond(settings());
   }
   if(path==="/api/video/config")return respond({enabled:connected[current],authenticated:true,default_provider:"openrouter",providers:[{id:"openrouter",name:"OpenRouter",enabled:connected[current],configured:connected[current]}]});
@@ -41,7 +43,9 @@ try{
   if(path==="/api/video/quote"){
    assert.ok(connected[current]);quoteCalls++;
    const data=req.postDataJSON();
-   assert.equal(data.prompt,"Ночной город");assert.equal(data.model,"mock/second");assert.equal(data.ratio,"16:9");assert.equal(data.resolution,"720p");assert.equal(data.duration,10);assert.equal(data.audio,false);
+   assert.equal(data.prompt,undefined);assert.equal(data.reference_count,0);
+   if(failQuote){failQuote=false;return respond({error:"Недоступно"},503);}
+   if(data.duration!==10)return respond({estimated_micro_usd:100000,model:data.model});
    assert.ok(!JSON.stringify(data).includes(syntheticKey));
    return respond({estimated_micro_usd:250000,estimated_usd:"0.25",model:data.model});
   }
@@ -49,8 +53,9 @@ try{
    if(method==="POST"){
     assert.ok(connected[current]);submitCalls++;
     const data=req.postDataJSON();assert.match(data.id,/^[a-f0-9-]{36}$/);assert.equal(data.confirmed_micro_usd,250000);assert.ok(!JSON.stringify(data).includes(syntheticKey));
+   assert.equal(data.prompt,"Ночной город");assert.equal(data.model,"bytedance/seedance-2.6-flash");assert.equal(data.ratio,"16:9");assert.equal(data.resolution,"720p");assert.equal(data.duration,10);assert.equal(data.audio,false);
     const job={id:data.id,status:"running",provider:"openrouter",model:data.model,estimated_micro_usd:250000,created:"2026-12-27T00:00:00Z"};
-    jobs[current].push(job);return respond(job);
+    jobs[current].push(job);if(loseResponse)return route.abort();return respond(job);
    }
    return respond({jobs:jobs[current]});
   }
@@ -94,32 +99,49 @@ try{
  assert.equal(await page.getByLabel("API-ключ").count(),0);
  if(process.env.FF_BYOK_SCREENSHOT)await page.screenshot({path:process.env.FF_BYOK_SCREENSHOT+"/settings.png",animations:"disabled"});
  await button("Закрыть").click();
- await button("Первый видео").click();
- await page.getByRole("menuitemradio",{name:"Второй видео"}).click();
+ await page.getByText("$9.75",{exact:true}).waitFor();
+ await button("Повторить").click();
+ await button("Создать $0.10").waitFor();
+ assert.equal(await button("Grok 1.5 Lite").locator("svg[width='22']").count(),1);
+ await button("Grok 1.5 Lite").click();
+ await page.getByRole("menuitemradio",{name:"Seedance 2.6 Flash"}).click();
  assert.equal(await page.getByText("Непроверенная модель").count(),0);
  await button("Разрешение видео").click();await page.getByRole("menuitemradio",{name:"720P"}).click();
  await button("Длительность видео").click();await page.getByRole("menuitemradio",{name:"10 с"}).click();
  await page.getByLabel("Описание кадра").fill("Ночной город");
- for(const width of [1280,390,1440]){
+ await button("Создать $0.25").waitFor();
+ for(const width of [1280,390,320,1440]){
    await page.setViewportSize({width,height:900});
    assert.ok(await page.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth),"Studio overflow "+width);
    await button("Длительность видео").click();
    const menu=page.getByRole("menu");await menu.waitFor();
    const rect=await menu.boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=width);
    await page.keyboard.press("Escape");
+   if(process.env.FF_BYOK_SCREENSHOT&&width===320)await page.screenshot({path:process.env.FF_BYOK_SCREENSHOT+"/mobile.png",animations:"disabled"});
  }
  if(process.env.FF_BYOK_SCREENSHOT)await page.screenshot({path:process.env.FF_BYOK_SCREENSHOT+"/studio.png",animations:"disabled"});
- await button("К расчёту").click();
- await page.getByRole("heading",{name:"Генерация видео"}).waitFor();
- await page.getByRole("button",{name:"Рассчитать",exact:true}).click();
- await page.getByLabel(/Подтверждаю платный запрос/).waitFor();
- assert.equal(quoteCalls,1);assert.equal(await button("Создать видео").isDisabled(),true);assert.equal(submitCalls,0);
- await page.getByLabel(/Подтверждаю платный запрос/).check();await button("Создать видео").click();
+ await button("Создать $0.25").waitFor();
+ assert.ok(quoteCalls>=2);assert.equal(submitCalls,0);
+ await button("Создать $0.25").click();
+ await page.getByRole("link",{name:"Видео и история"}).click();
  await button("Проверить статус").click();
  await page.getByRole("link",{name:"Скачать MP4"}).waitFor();
  assert.equal(submitCalls,1);assert.ok((await page.getByRole("link",{name:"Скачать MP4"}).getAttribute("href")).startsWith("/api/video/jobs/"));
  await noCredentialStorage();
+ await page.goto(base+"/studio");
+ await button("Grok 1.5 Lite").click();
+ await page.getByRole("menuitemradio",{name:"Seedance 2.6 Flash"}).click();
+ await button("Разрешение видео").click();await page.getByRole("menuitemradio",{name:"720P"}).click();
+ await button("Длительность видео").click();await page.getByRole("menuitemradio",{name:"10 с"}).click();
+ loseResponse=true;
+ await button("Создать $0.25").click();
+ await page.getByText(/Сверьте предыдущий запрос/).waitFor();
+ assert.equal(await button("Создать $0.25").isDisabled(),true);
+ assert.equal(submitCalls,2);
+ await page.getByRole("link",{name:"Видео и история"}).click();
+ await page.getByRole("link",{name:"Скачать MP4"}).waitFor();
  await page.goto(base+"/studio");await openSettings();
+ await page.getByText("Лимит $4.50",{exact:true}).waitFor({state:"attached"});
  await button("Заменить ключ").click();await button("Отмена").click();
  await button("Удалить").click();await button("Отмена").click();
  await button("Заменить ключ").click();await page.getByLabel("API-ключ").fill(syntheticKey);await button("Подтвердить замену").click();

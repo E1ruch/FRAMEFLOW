@@ -70,6 +70,16 @@ func TestPhotoReferences(t *testing.T) {
 			}
 			return response(200, `{"output":{"task_id":"task-123","task_status":"PENDING"}}`), nil
 		})
+		if router {
+			preview := r
+			preview.Input.Media = nil
+			if cost, e := w.Client.estimate(ctx, preview, 2); e != nil || cost != 170000 {
+				t.Fatal(cost, e)
+			}
+			if _, e := w.Client.estimate(ctx, preview, 51); e == nil {
+				t.Fatal("over reference limit")
+			}
+		}
 		price, e := w.Client.quote(ctx, r)
 		if e != nil || router && price != 170000 {
 			t.Fatal(price, e)

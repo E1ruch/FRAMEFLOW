@@ -297,7 +297,10 @@ func expose(j Job) webJob {
 	return value
 }
 func (w *Web) quote(out http.ResponseWriter, r *http.Request) {
-	var v webInput
+	var v struct {
+		webInput
+		ReferenceCount *int `json:"reference_count"`
+	}
 	if !decode(out, r, &v) {
 		fail(out, 400, "Некорректные параметры генерации")
 		return
@@ -309,7 +312,12 @@ func (w *Web) quote(out http.ResponseWriter, r *http.Request) {
 	}
 	req := v.request()
 	normalizeRequest(flow, &req)
-	cost, err := flow.Client.quote(r.Context(), req)
+	count := 0
+	if v.ReferenceCount != nil {
+		count = *v.ReferenceCount
+		req.Input.Prompt = "estimate"
+	}
+	cost, err := flow.Client.estimate(r.Context(), req, count)
 	if err != nil {
 		fail(out, 400, "Проверьте длительность, формат, разрешение, описание и тип референсов")
 		return

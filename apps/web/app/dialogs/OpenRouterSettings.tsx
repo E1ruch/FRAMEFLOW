@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { APIError } from "../auth/api";
-import { accountRequest, catalogKey, connectionKey, type Connection, useVideoConnection } from "../video/api";
+import { accountRequest, balanceKey, catalogKey, connectionKey, type Connection, useVideoConnection } from "../video/api";
 import { Button, Input } from "../ui";
 import styles from "./settings.module.css";
 
@@ -24,6 +24,7 @@ export function OpenRouterSettings({id,unauthorized}:{id:string;unauthorized:()=
       const data=await accountRequest<Connection>("account/openrouter",method,method==="POST"?{api_key:key.trim()}:{});
       await cache.cancelQueries({queryKey:catalogKey(id)});
       cache.setQueryData(catalogKey(id),[]);
+      cache.removeQueries({queryKey:balanceKey(id)});
       cache.setQueryData(connectionKey(id),data);
       if(data.configured&&data.available&&data.key)void cache.invalidateQueries({queryKey:catalogKey(id)});
       setKey("");setEditing(false);setRemoving(false);

@@ -1,3 +1,5 @@
+import { ApiError,videoRequest,type Job } from "../video/request";
+import { pendingKey } from "../video/api";
 import { useReferences, type Scene } from "./scene";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Download, RefreshCw, Film, LockKeyhole, AlertCircle, X } from "lucide-react";
@@ -11,7 +13,6 @@ type Provider = { id: ProviderID; name: string; enabled: boolean; configured?: b
 type Config = { enabled: boolean; authenticated: boolean; region?: string; providers?: Provider[]; default_provider?: ProviderID };
 type Model = { reference_limit?: number; id: string; name: string; provider: ProviderID; durations: number[]; resolutions: string[]; ratios: string[]; audio: boolean; frame_images: string[]; pricing_available: boolean };
 type JobStatus = "sending" | "pending" | "running" | "unknown" | "download_pending" | "succeeded" | "failed" | "canceled";
-type Job = { id: string; provider?: ProviderID; model?: string; status: JobStatus; task_id?: string; estimated_micro_usd: number; actual_cost_usd?: number | string; generation_id?: string; created: string; last_poll?: string; output?: unknown; usage_duration?: number; last_error?: string };
 type Quote = { estimated_micro_usd: number; estimated_usd: string; region?: string; model: string };
 type Media = { type: string; url: string };
 type JobInput = { provider: ProviderID; model: string; prompt: string; ratio: string; resolution: string; duration: number; audio: boolean; media?: Media[] };
@@ -62,25 +63,13 @@ const isPollable = (job: Job) => ["pending", "running", "download_pending"].incl
 const statusText: Record<JobStatus,string> = {
   sending:"Отправляется",pending:"В очереди",running:"Генерация",unknown:"Требуется сверка",download_pending:"Скачивание",succeeded:"Готово",failed:"Ошибка",canceled:"Отменено"
 };
-class ApiError extends Error {
-  constructor(public status:number,message:string,public job?:Job,public serverRejected=false) {super(message);}
-}
-async function videoRequest<T>(account:boolean,path:string,body?:unknown):Promise<T> {
-  const response=await fetch((account?"/api/video/":"/api/happywan/")+path,{
-    credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(35000),
-    ...(body!==undefined?{method:"POST",headers:{"Content-Type":"application/json",...(account?{"X-Frameflow":"account"}:{"X-Frameflow-HappyWan":"1"})},body:JSON.stringify(body)}:{})
-  });
-  const result=await response.json().catch(()=>null);
-  if(!response.ok||!result)throw new ApiError(response.status,result?.error||"Не удалось связаться с локальным API генерации.",result?.job,typeof result?.error==="string");
-  return result as T;
-}
 const errorText=(err:unknown)=>err instanceof Error?err.message:"Не удалось выполнить запрос.";
 
 export function HappyWanWorkspace({accountID,onUnauthorized,account=false,scene,onBack}:{accountID?:string;onUnauthorized?:()=>void;account?:boolean;scene?:Scene;onBack?:()=>void}) {
   const request=useCallback(<T,>(path:string,body?:unknown)=>videoRequest<T>(account,path,body),[account]);
   const fileUrl=(id:string)=>(account?"/api/video/jobs/":"/api/happywan/jobs/")+encodeURIComponent(id)+"/file";
   const draftKey=account?"frameflow-account-video-draft:"+accountID:baseDraftKey+(accountID?":"+accountID:"");
-  const idKey=account?"frameflow-account-video-unresolved:"+accountID:baseIDKey+(accountID?":"+accountID:"");
+  const idKey=account?pendingKey(accountID||""):baseIDKey+(accountID?":"+accountID:"");
   const [config,setConfig]=useState<Config>();
   const [providerID,setProviderID]=useState<ProviderID>("openrouter");
   const explicitProvider=useRef(false);

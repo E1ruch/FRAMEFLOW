@@ -102,3 +102,4 @@
   .preview { padding:8px; }
 }
 @media(max-height:560px) { .main { overflow-y:auto; } .viewport { flex:none; min-height:220px; max-height:60dvh; } }
+@media(max-width:480px){.header:has([aria-label*="OpenRouter"]) .crumb{display:none}}
