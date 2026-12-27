@@ -34,10 +34,9 @@
 .dock { flex:0 0 auto; display:flex; justify-content:center; padding:0 22px max(16px,env(safe-area-inset-bottom)); background:#0b0c0e; }
 .dock > * { width:min(820px,100%); }
 .navigation { display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; }
-.project { display:flex; min-height:34px; padding:0 7px; gap:8px; color:#d5d6d9; border-radius:7px; justify-content:flex-start; font-size:13px; }
-.project span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
-.project > svg:last-child { color:#777980; margin-left:auto; }
-.project:hover { background:#202124; color:white; }
+.project { display:flex; gap:4px; min-width:0; }
+.project select { min-width:0; flex:1; padding:0 6px; border:1px solid var(--border); background:var(--surface); border-radius:8px; font-size:13px; }
+.project button { width:36px; height:36px; border-radius:8px; background:var(--surface-raised); }
 .modeSwitch { display:flex; flex-direction:column; gap:2px; padding:3px 0 10px; border-bottom:1px solid #25262a; }
 .modeSwitch button { justify-content:flex-start; min-height:32px; border-radius:7px; padding:0 8px; gap:8px; color:#aaaeb5; font-size:12px; }
 .modeSwitch button[aria-pressed="true"] { background:#25272a; color:#f2f3f4; }

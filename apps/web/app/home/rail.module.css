@@ -1,134 +1,100 @@
 .rail {
   position: sticky;
   top: 16px;
-  align-self: start;
-  border-radius: 24px;
-  border: 1px solid transparent;
-  background:
-    radial-gradient(ellipse 95% 35% at 12% 0%, #caff6921, transparent),
-    radial-gradient(ellipse 65% 42% at 105% 57%, #936bff19, transparent),
-    linear-gradient(150deg, #212226, #141519 80%) padding-box,
-    linear-gradient(145deg, #ffffff42, #ffffff0d 45%, #ffffff21) border-box;
-  box-shadow: var(--shadow-panel);
-  padding: 10px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 3px;
 }
-.rail > div {
+.links,
+.projects {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
-.rail > div + div::before {
-  content: "";
-  margin: 10px 12px 6px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #ffffff24 20% 80%, transparent);
-}
-.rail :is(button:not([aria-current]), a) {
-  display: flex;
-  align-items: center;
+.rail button {
+  min-height: 42px;
   justify-content: flex-start;
-  position: relative;
-  min-height: 48px;
-  text-align: left;
-  gap: 10px;
+  border-radius: 9px;
+  color: #c6c7cf;
   padding: 0 12px;
-  text-decoration: none;
-  border-radius: 15px;
-  color: #d3d3db;
-  font-size: 15px;
-  font-weight: 520;
-  letter-spacing: -0.2px;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
+  gap: 12px;
 }
-.rail button.projects {
-  padding-right: 6px;
-}
-.rail :is(button:not([aria-current]), a) > svg {
-  color: #a7a7b3;
-  transition: color 0.2s;
-}
-.rail :is(button:not([aria-current]), a):is(:hover, :focus-visible) {
-  background-color: #ffffff10;
+.rail button:hover {
+  background: var(--surface-raised);
   color: white;
 }
-.rail :is(button, a):is(:hover, :focus-visible) > svg {
+.rail button[aria-current] {
+  background: var(--surface-raised);
+  color: white;
+}
+.links button[aria-current],
+.projects button[aria-current] svg {
   color: var(--accent);
 }
-.rail button:is(:hover, :focus-visible) svg .door {
-  animation: rise 0.5s;
+.projects {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
 }
-.rail :is(:hover, :focus-visible) > svg .sun {
-  animation: sunrise 0.65s;
+.projects > span {
+  margin: 0 12px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
-.rail :is(:hover, :focus-visible) > svg .play {
-  animation: play 0.5s;
+.projects button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.clap {
-  transform-origin: 3px 10px;
+.projects button:last-child {
+  color: var(--text-muted);
 }
-.rail :is(:hover, :focus-visible) > svg .clap {
-  animation: clap 0.55s;
-}
-.rail :is(:hover, :focus-visible) > svg .stripe {
-  animation: swipe 0.6s;
-}
-.rail :is(:hover, :focus-visible) > svg .dot {
-  animation: rise 0.42s;
-}
-.dot:nth-of-type(2) {
-  animation-delay: 0.08s !important;
-}
-.dot:nth-of-type(3) {
-  animation-delay: 0.16s !important;
-}
-@keyframes rise {
-  45% {
-    transform: translateY(-2px);
-  }
-}
-@keyframes sunrise {
-  50% {
-    transform: translate(3px, -2px);
-  }
-}
-@keyframes play {
-  45% {
-    transform: translateX(2px);
-  }
-}
-@keyframes clap {
-  40% {
-    transform: rotate(-13deg);
-  }
-  70% {
-    transform: rotate(8deg);
-  }
-}
-@keyframes swipe {
-  50% {
-    transform: translateX(7px);
-  }
+.projects select {
+  display: none;
 }
 @media (max-width: 1100px) {
   .rail {
     position: static;
-    width: 100%;
-    padding: 0;
-    background: none;
-    border: 0;
-    box-shadow: none;
+    max-height: none;
+  }
+  .home .links {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .home .links button {
+    justify-content: center;
+    gap: 6px;
+  }
+  .home .projects {
+    display: flex;
+    margin-top: 10px;
+    padding-top: 12px;
+    gap: 8px;
+  }
+  .home .projects > span,
+  .home .projects button:not(:last-child) {
+    display: none;
+  }
+  .home .projects select {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    padding: 0 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .home .projects button:last-child {
+    background: var(--surface);
+    color: var(--text);
   }
 }
-
-/* Working navigation: flat, quiet, no storefront surfaces. */
-.rail { background: #141519; border: 1px solid var(--border); box-shadow: none; border-radius: 12px; padding: 8px; }
-.rail > div + div::before { margin: 8px 8px 4px; background: var(--border); }
-.rail button, .rail button:not([aria-current]) { min-height: 39px; border-radius: 8px; padding: 0 10px; font-size: 13px; font-weight: 500; justify-content: flex-start; }
-.rail button[aria-current="page"] { color: var(--accent); background: #293225; }
-.rail button[aria-current="page"] > svg { color: var(--accent); }
-.mode { margin-left: auto; font-size: 10px; font-weight: 650; color: var(--text-muted); background: #24252b; padding: 3px 6px; border-radius: 5px; }
-.rail .projectLink { padding-left: 18px !important; color: var(--text-muted); min-width: 0; min-height: 32px; }
-.projectLink span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.projectDot { background: #777a83; width: 7px; height: 7px; border-radius: 50%; flex: none; }
-@media (max-width: 1100px) { .rail { border: 0; background: transparent; padding: 0; } }
+@media (max-width: 520px) {
+  .home .links button {
+    flex-direction: column;
+    padding: 7px 0;
+    font-size: 11px;
+  }
+  .home .projects button span {
+    display: none;
+  }
+}

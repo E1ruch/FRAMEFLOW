@@ -1,58 +1,57 @@
 import shell from "../shared/shell.module.css";
 import styles from "./home.module.css";
-import { Button, cx } from "../ui";
-import { Menu, ArrowRight, CircleHelp } from "lucide-react";
+import { Button } from "../ui";
+import { Plus } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
 import { ProjectRail } from "./ProjectRail";
 import { Banners } from "./Banners";
-import { QuickActions } from "./QuickActions";
+import { CreateForm } from "../dialogs/Projects";
 import { EpisodeList } from "./EpisodeList";
 
 export function Home() {
   const {
-    navigation: { open, modal, project },
+    navigation: { open, modal, project, inlineForm },
   } = useWorkspace();
   return (
     <>
       <header className={shell.header}>
         <Brand />
-        <div className={styles.projectActions}>
-          <Button
-            className={cx(shell.mobile, styles.switch)}
-            onClick={() => open("sections")}
-          >
-            <Menu />
-            Меню
-          </Button>
-        </div>
         <Account />
-        <Button
-          className={styles.homeHelp}
-          aria-label="Как работает демо"
-          onClick={() => open("help")}
-        >
-          <CircleHelp />
-        </Button>
       </header>
       <div className={styles.hub}>
-        <aside className={styles.sidebar}>
+        <aside>
           <ProjectRail />
         </aside>
         <main className={shell.main}>
-          {!modal && <ErrorNotice />}
-          <Banners />
+          {(!modal || inlineForm) && <ErrorNotice />}
+          {inlineForm && (
+            <div className={styles.create} key={inlineForm}>
+              <h2>
+                {inlineForm === "episode" ? "Новая серия" : "Новый сериал"}
+              </h2>
+              <CreateForm />
+            </div>
+          )}
           {project ? (
             <>
-              <QuickActions />
+              <Banners />
               <EpisodeList />
             </>
           ) : (
-            <Button className={styles.intro} onClick={() => open("help")}>
-              <CircleHelp />
-              Как создать первый кадр?
-              <ArrowRight />
-            </Button>
+            !inlineForm && (
+              <section className={styles.empty}>
+                <h1>Ваш первый сериал</h1>
+                <p>
+                  Придумайте название. Первая серия и первый кадр появятся
+                  автоматически.
+                </p>
+                <Button variant="primary" onClick={() => open("project")}>
+                  <Plus />
+                  Создать сериал
+                </Button>
+              </section>
+            )
           )}
         </main>
       </div>

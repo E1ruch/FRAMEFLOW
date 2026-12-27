@@ -1,35 +1,10 @@
 import { Button, Input } from "../ui";
-import { Clapperboard, Plus, Check } from "lucide-react";
 import { useEditor, useWorkspace } from "../model/workspace";
 
-export function ProjectPicker() {
-  const {
-    navigation: { projects, project, selectProject, open },
-  } = useWorkspace();
-  return (
-    <>
-      {projects.map((x) => (
-        <Button
-          variant="option"
-          aria-pressed={x === project}
-          key={x.ID}
-          onClick={() => selectProject(x)}
-        >
-          <Clapperboard />
-          {x.Name}
-          {x === project && <Check />}
-        </Button>
-      ))}
-      <Button variant="primary" onClick={() => open("project")}>
-        <Plus />
-        Создать сериал
-      </Button>
-    </>
-  );
-}
 export function CreateForm() {
   const {
-    navigation: { modal, project, navigate },
+    navigation: { modal, project, navigate, inlineForm },
+    close,
     commands: { busy, send },
   } = useWorkspace();
   const { startImage } = useEditor();
@@ -38,6 +13,9 @@ export function CreateForm() {
   const action = modal === "episode" ? "episode" : "project";
   return (
     <form
+      onKeyDown={(event) => {
+        if (inlineForm && event.key === "Escape" && !busy) close();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const Name = String(new FormData(event.currentTarget).get("name"));
@@ -56,6 +34,7 @@ export function CreateForm() {
       }}
     >
       <Input
+        disabled={busy}
         autoFocus
         name="name"
         aria-label="Название"
@@ -67,8 +46,13 @@ export function CreateForm() {
         }
       />
       <Button disabled={busy} type="submit" variant="primary">
-        Создать
+        {busy ? "Создаём…" : "Создать"}
       </Button>
+      {inlineForm && (
+        <Button disabled={busy} onClick={close}>
+          Отмена
+        </Button>
+      )}
     </form>
   );
 }

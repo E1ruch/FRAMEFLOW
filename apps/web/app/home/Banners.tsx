@@ -4,10 +4,8 @@ import { Button, cx } from "../ui";
 import {
   Clapperboard,
   ChevronRight,
-  Plus,
   ArrowRight,
   ChevronLeft,
-  Sparkles,
 } from "lucide-react";
 import { num, selectedTake, cover } from "../model/media";
 import { useWorkspace } from "../model/workspace";
@@ -22,7 +20,6 @@ export function Banners() {
       slide,
       setSlide,
       openStudio,
-      open,
     },
   } = useWorkspace();
   const poster = featured && cover(selectedTake(featured));
@@ -76,25 +73,6 @@ export function Banners() {
           )}
         </section>
       )}
-      <section className={cx(styles.spotlight, styles.launch)}>
-
-        <div className={styles.featureCopy}>
-          <div className={cx(layout.row, styles.eyebrow)}>
-            <Sparkles />
-            Создание
-          </div>
-          {project ? <h2>Новый сериал</h2> : <h1>Ваш первый сериал</h1>}
-          <p>Начните с названия</p>
-          <Button
-            variant="primary"
-            className={styles.cta}
-            onClick={() => open("project")}
-          >
-            <Plus />
-            Создать сериал
-          </Button>
-        </div>
-      </section>
     </div>
   );
 }

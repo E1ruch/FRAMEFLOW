@@ -265,33 +265,21 @@ try {
   await click("Frameflow — главная");
   for (const width of [1280, 768, 320, 360, 390]) await fit(width);
   await capture("home");
-  const picker = page.getByRole("button", { name: "Меню", exact: true });
-  await picker.focus();
-  await page.keyboard.press("Enter");
   await fit(320);
-  await checkRail();
-  await capture("menu");
-  await click("Мои сериалы");
-  await page.getByRole("dialog", { name: "Мои сериалы" }).waitFor();
-  await fit(390);
+  await rail.getByRole("combobox", { name: "Мои сериалы" }).waitFor();
+  await rail.getByRole("button", { name: "Создать сериал" }).press("Enter");
+  await page.getByLabel("Название", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 0);
   await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "detached" });
-  assert.ok(await picker.evaluate((el) => document.activeElement === el));
-  for (const name of ["Диалоги", "Изображение", "Видео"]) {
-    await page
-      .getByRole("region", { name: "Открыть в студии" })
-      .getByText(name, { exact: true })
-      .click();
-    await page
-      .getByRole("button", { name, exact: true, pressed: true })
-      .waitFor();
-    await page.goBack();
-    await page.getByRole("region", { name: "Открыть в студии" }).waitFor();
-  }
+  await fit(390);
   await click("Следующий кадр");
   await click("Предыдущий кадр");
   await click("Продолжить");
   await page.getByRole("group", { name: "Кадры серии" }).waitFor();
+  for (const name of ["Диалоги", "Изображение", "Видео"]) {
+    await click(name);
+    await page.getByRole("button", { name, exact: true, pressed: true }).waitFor();
+  }
   await capture("studio");
   for (const width of [320, 360, 768, 1280, 1440, 360]) {
     await fit(width);
@@ -358,7 +346,6 @@ try {
   await click("Войти");
   await page.getByText("Ваш первый сериал").waitFor();
   await fit(360);
-  await click("Меню");
   await click("Картинка");
   await imagePrompt.fill("Первый кадр");
   await fit(320);

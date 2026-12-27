@@ -54,8 +54,16 @@ export function useNavigation(storageKey: string, projects: Project[]) {
       inStudio,
     );
   }
+  const inlineForm =
+    !inStudio &&
+    !inImages &&
+    !inHappyWan &&
+    (modal === "project" || modal === "episode")
+      ? modal
+      : "";
   return {
     ...current,
+    inlineForm,
     featuredIndex,
     featured,
     openStudio,

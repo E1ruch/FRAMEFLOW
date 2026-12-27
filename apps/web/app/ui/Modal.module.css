@@ -1,22 +1,24 @@
 .modal {
   background: var(--surface);
   border: 1px solid #373840;
-  border-radius: var(--radius-panel);
+  border-radius: 16px;
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+  box-shadow: 0 20px 80px #0007;
   color: white;
   width: min(94vw, 480px);
   padding: 0;
 }
 .modal::backdrop {
   background: #0009;
-  backdrop-filter: blur(5px);
 }
-.modal section,
+.modal > section,
 .modal form {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.modal section {
+.modal > section {
   padding: var(--space-6);
 }
 @media (max-width: 760px) {
@@ -27,7 +29,7 @@
     border-radius: 22px 22px 0 0;
     max-height: 92dvh;
   }
-  .modal section {
+  .modal > section {
     padding: var(--space-3) var(--space-4)
       max(var(--space-5), env(safe-area-inset-bottom));
   }
@@ -47,6 +49,41 @@
     animation: enter-panel var(--duration-entry) ease-out;
   }
 }
-.wide { width:min(92vw,900px); max-width:900px; border-radius:12px; }
-.wide section { padding:16px; gap:10px; }
-@media (max-width:760px) { .wide { width:100%; border-radius:14px 14px 0 0; } }
+.wide {
+  width: min(92vw, 900px);
+  max-width: 900px;
+  border-radius: 12px;
+}
+.wide section {
+  padding: 16px;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .wide {
+    width: 100%;
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+.modal > section > div:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+  padding-block: 8px;
+}
+.modal > section {
+  padding-top: 6px;
+}
+.modal h2 {
+  font-size: 17px;
+}
+.modal button[aria-label="Закрыть"] {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+:global(body):has(.modal[open]) {
+  overflow: hidden;
+}

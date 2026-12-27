@@ -52,7 +52,7 @@ function Session() {
 }
 function Workspace() {
   const {
-    navigation: { inStudio, inImages, inHappyWan, modal },
+    navigation: { inStudio, inImages, inHappyWan, modal, inlineForm },
   } = useWorkspace();
   return (
     <div
@@ -65,7 +65,7 @@ function Workspace() {
       }
     >
       {inHappyWan ? <HappyWanWorkspace /> : inImages ? <ImageStudio /> : inStudio ? <Studio /> : <Home />}
-      {modal && <Dialogs name={modal} />}
+      {modal && !inlineForm && <Dialogs name={modal} />}
     </div>
   );
 }

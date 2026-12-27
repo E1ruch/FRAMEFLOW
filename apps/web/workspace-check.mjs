@@ -57,6 +57,33 @@ try {
  await page.goto(base);
  const click=(name)=>page.getByRole("button",{name,exact:true}).click();
  await page.getByRole("heading",{name:"Тестовый сериал"}).waitFor();
+ for(const width of [1440,768,390,320]) {
+  await page.setViewportSize({width,height:820});
+  await page.getByRole("navigation",{name:"Разделы"}).getByText("Картинка").waitFor();
+  assert.ok(await page.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth),"home overflow "+width);
+  if(process.env.FF_WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/home-"+width+".png"});
+ }
+ await click("Создать сериал");
+ assert.equal(await page.getByRole("dialog").count(),0);
+ const title=page.getByLabel("Название",{exact:true});
+ await title.fill("Новый проект");
+ const keys=[];
+ await page.route("**/api/command",route=>{
+   keys.push(route.request().headers()["idempotency-key"]);
+   return route.abort("connectionreset");
+ },{times:2});
+ for(let i=0;i<2;i++){
+   await click("Создать");
+   await page.getByRole("alert").filter({hasText:"Нет связи"}).waitFor();
+   assert.ok(await title.isEnabled());
+   assert.equal(await title.inputValue(),"Новый проект");
+ }
+ assert.ok(keys[0] && keys[0]===keys[1]);
+ await title.press("Escape");
+ await click("Новая серия");
+ assert.equal(await title.inputValue(),"Серия 2");
+ await click("Отмена");
+ await page.setViewportSize({width:1440,height:900});
  await click("Продолжить");
  const grid=page.getByRole("group",{name:"Кадры серии"});
  await grid.waitFor();
@@ -192,6 +219,36 @@ try {
  await fit(390);
  await click("Выйти");
  await page.getByRole("heading",{name:"Вход владельца"}).waitFor();
+ const original=state.State.Projects.pop();
+ await fit(320);
+ await page.goto(base);
+ await page.getByRole("heading",{name:"Ваш первый сериал"}).waitFor();
+ await click("Создать сериал");
+ assert.ok(await title.evaluate(el=>document.activeElement===el));
+ await title.fill("Первый проект");
+ let finish;
+ const ready=new Promise(resolve=>{finish=resolve;});
+ await page.route("**/api/command",async route=>{
+   const cmd=route.request().postDataJSON();
+   assert.equal(cmd.Action,"project");
+   await ready;
+   state.State.Projects.push({ID:"p2",Name:cmd.Name,Episodes:[{ID:"e2",Name:"Серия 1",Shots:[{ID:"new",Selected:"",Takes:[]}]}]},original);
+   state.ID="p2";
+   await route.fulfill({json:state});
+ },{times:1});
+ await title.press("Enter");
+ await page.getByRole("button",{name:"Создаём…",disabled:true}).waitFor();
+ finish();
+ await page.getByRole("group",{name:"Кадры серии"}).waitFor();
+ await click("Меню");
+ await page.getByRole("combobox",{name:"Мои сериалы"}).selectOption("p1");
+ await page.getByRole("dialog").waitFor({state:"detached"});
+ await click("Меню");
+ await click("На главную");
+ await page.getByRole("heading",{name:"Тестовый сериал"}).waitFor();
+ await page.getByRole("combobox",{name:"Мои сериалы"}).selectOption("p2");
+ await page.getByRole("heading",{name:"Первый проект"}).waitFor();
+ await fit(320);
  assert.deepEqual(errors,[]);
- console.log("Workspace mock check OK: editor, widths, disabled/owner gate, quote invalidation, confirmed submit once, recovery, status, download, logout.");
+ console.log("Workspace mock check OK: home, create, retry, project switch, editor, widths, disabled/owner gate, quote invalidation, confirmed submit once, recovery, status, download, logout.");
 } finally { await browser.close(); }

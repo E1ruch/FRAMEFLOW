@@ -2,7 +2,6 @@ export const dialogTitles = {
   sections: "Меню",
   imageProject: "Новый сериал для картинки",
   menu: "Меню",
-  projects: "Мои сериалы",
   project: "Новый сериал",
   episode: "Новая серия",
   library: "Материалы",

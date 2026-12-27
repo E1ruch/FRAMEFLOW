@@ -7,7 +7,7 @@ import { useWorkspace } from "../model/workspace";
 import { ErrorNotice } from "../shared/Chrome";
 import { Player } from "../studio/Player";
 import { Navigation } from "../studio/Navigation";
-import { ProjectPicker, CreateForm } from "./Projects";
+import { CreateForm } from "./Projects";
 import { ModelPicker, FormatPicker } from "./Settings";
 import { Library } from "./Library";
 import { Takes } from "./Takes";
@@ -18,7 +18,6 @@ const panels = {
   sections: ProjectRail,
   imageProject: CreateForm,
   menu: Navigation,
-  projects: ProjectPicker,
   project: CreateForm,
   episode: CreateForm,
   models: ModelPicker,

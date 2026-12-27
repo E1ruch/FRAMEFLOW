@@ -273,10 +273,11 @@
   padding: 0;
 }
 .home .right {
-  margin-left: 0;
+  margin-left: auto;
   gap: 10px;
 }
 .home .demo {
+  display:flex;
   order: -1;
   border: none;
 }
