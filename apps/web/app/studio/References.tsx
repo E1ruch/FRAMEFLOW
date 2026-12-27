@@ -10,7 +10,9 @@ export function References() {
     draft: { Refs },
     toggleReference,
     cast,
-    toggleCharacter,
+    places,
+    setPlaces,
+    setCast,
     graphic,
     updateDraft,
   } = useEditor();
@@ -29,13 +31,30 @@ export function References() {
           <X size={12} />
         </Button>
       )}
+      {places.map((item) => (
+        <Button
+          key={item.id}
+          className={styles.thumb}
+          aria-label={"Убрать локацию " + item.name}
+          title={"Убрать из кадра · " + item.name}
+          onClick={() =>
+            setPlaces(places.filter((x) => x.id !== item.id).map((x) => x.id))
+          }
+        >
+          <Portrait location photo={item.photos[0]} />
+          <span>{item.name}</span>
+          <X size={12} />
+        </Button>
+      ))}
       {cast.map((item) => (
         <Button
           key={item.id}
           className={styles.thumb}
           aria-label={"Убрать персонажа " + item.name}
           title={"Убрать из кадра · " + item.name}
-          onClick={() => toggleCharacter(item.id)}
+          onClick={() =>
+            setCast(cast.filter((x) => x.id !== item.id).map((x) => x.id))
+          }
         >
           <Portrait photo={item.photos[0]} />
           <span>{item.name}</span>

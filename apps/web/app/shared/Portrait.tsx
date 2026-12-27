@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
-import { UserRound } from "lucide-react";
+import { MapPin, UserRound } from "lucide-react";
 
-export function Portrait({ photo, alt = "" }: { photo?: Blob; alt?: string }) {
+export function Portrait({
+  photo,
+  location,
+  alt = "",
+}: {
+  photo?: Blob;
+  location?: boolean;
+  alt?: string;
+}) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     if (!photo) return;
@@ -9,5 +17,11 @@ export function Portrait({ photo, alt = "" }: { photo?: Blob; alt?: string }) {
     setSrc(url);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
-  return photo && src ? <img src={src} alt={alt} /> : <UserRound size={20} />;
+  return photo && src ? (
+    <img src={src} alt={alt} />
+  ) : location ? (
+    <MapPin size={20} />
+  ) : (
+    <UserRound size={20} />
+  );
 }

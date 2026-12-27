@@ -57,8 +57,8 @@ function StudioDialog({ name }: { name: ModalName }) {
     legacy,
     commands: { busy: sending },
   } = useWorkspace();
-  const { characters } = useEditor();
-  const busy = sending || characters.processing;
+  const { characters, locations } = useEditor();
+  const busy = sending || characters.processing || locations.processing;
   const dialog = useRef<HTMLDialogElement>(null);
   const Content = panels[name];
   const Icon = icons[name];
@@ -92,7 +92,9 @@ function StudioDialog({ name }: { name: ModalName }) {
       <div className={dialogStyles.body}>
         <div className={dialogStyles.heading}>
           <Icon size={20} />
-          <h2 id="dialog-title">{name==="login"&&!legacy?"Профиль":panelTitles[name]}</h2>
+          <h2 id="dialog-title">
+            {name === "login" && !legacy ? "Профиль" : panelTitles[name]}
+          </h2>
           <Button aria-label="Закрыть" disabled={busy} onClick={close}>
             <X />
           </Button>

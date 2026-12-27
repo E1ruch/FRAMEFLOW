@@ -284,3 +284,6 @@
 .thumb span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .generationNotice { color:var(--text-muted);font-size:11px;align-self:center;white-space:nowrap; }
 @media(max-width:390px){.generationNotice {font-size:10px; white-space:normal;}}
+
+.namesOnly { display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; }
+.namesOnly input { accent-color:var(--accent); }

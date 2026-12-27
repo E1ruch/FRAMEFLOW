@@ -9,6 +9,8 @@ export const graphics = [
 
 export type VideoDraft = Input & {
   characterIds?: string[];
+  locationIds?: string[];
+  namesOnly?: boolean;
   graphic?: (typeof graphics)[number]["id"];
 };
 export function styleLine(style: (typeof graphics)[number]) {
@@ -18,11 +20,19 @@ export function styleLine(style: (typeof graphics)[number]) {
 // Демо хранит настройки графики в описании дубля.
 export function fromTake({ Input: input, File }: Take): VideoDraft {
   if (!File.endsWith(".mp4"))
-    return { ...input, characterIds: [], graphic: undefined };
+    return {
+      ...input,
+      characterIds: [],
+      locationIds: [],
+      namesOnly: false,
+      graphic: undefined,
+    };
   const style = graphics.find((item) => input.Prompt.endsWith(styleLine(item)));
   return {
     ...input,
     characterIds: [],
+    locationIds: [],
+    namesOnly: false,
     graphic: style?.id,
     Prompt: style
       ? input.Prompt.slice(0, -styleLine(style).length)

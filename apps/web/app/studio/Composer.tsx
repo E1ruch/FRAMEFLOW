@@ -28,8 +28,9 @@ export function Composer() {
     graphic,
     promptSuffix,
     cast,
-    castPending,
-    characters,
+    places,
+    materialsPending,
+    materialsError,
   } = useEditor();
   const {
     navigation: { open, pending, shot, setViewedTake, panel },
@@ -101,8 +102,7 @@ export function Composer() {
     .map((x) => ({
       id: x.ID,
       label: x.Name,
-      icon:
-        kind === "voice" ? <AudioLines size={16} /> : <Box size={16} />,
+      icon: kind === "voice" ? <AudioLines size={16} /> : <Box size={16} />,
       detail: (
         <>
           <Coins size={14} aria-hidden="true" />
@@ -122,7 +122,9 @@ export function Composer() {
   const prompt = draft.Prompt + promptSuffix;
   const excess = prompt.length - 4000;
   const disabled =
-    !legacy || !model || castPending ||
+    !legacy ||
+    !model ||
+    materialsPending ||
     excess > 0 ||
     !draft.Prompt.trim() ||
     pending ||
@@ -165,15 +167,32 @@ export function Composer() {
       }}
     >
       {kind !== "voice" &&
-        (graphic || cast.length > 0 || draft.Refs.length > 0) && <References />}
+        (graphic ||
+          places.length > 0 ||
+          cast.length > 0 ||
+          draft.Refs.length > 0) && <References />}
       <Prompt key={shot.ID + kind} />
-      {castPending && (
+      {materialsPending && (
         <p role="status">
-          {characters.status === "error"
-            ? "Не удалось загрузить персонажей. Откройте «Материалы» и повторите загрузку."
-            : "Загружаем персонажей…"}
+          {materialsError
+            ? "Не удалось загрузить материалы. Откройте «Материалы» и повторите загрузку."
+            : "Загружаем материалы…"}
         </p>
       )}
+      {kind === "video" &&
+      (cast.length || places.length) &&
+      (draft.namesOnly || excess > 0) ? (
+        <label className={styles.namesOnly}>
+          <input
+            type="checkbox"
+            checked={!!draft.namesOnly}
+            onChange={(event) =>
+              updateDraft({ namesOnly: event.target.checked })
+            }
+          />
+          Только имена и названия без описаний
+        </label>
+      ) : null}
       {excess > 0 && (
         <p role="alert">
           Сократите описание на {excess} симв. или уберите часть материалов.
@@ -198,45 +217,51 @@ export function Composer() {
             >
               <Camera size={17} /> <span>Камера</span>
             </Button>
-            {legacy && <Button
-              className={styles.control}
-              title="Формат видео"
-              {...buttonMenuProps("format")}
-            >
-              {draft.Format === "wide" ? (
-                <RectangleHorizontal size={17} />
-              ) : (
-                <RectangleVertical size={17} />
-              )}
-              <span>{draft.Format === "wide" ? "16:9" : "9:16"} · 5 с</span>
-              <ChevronDown size={14} />
-            </Button>}
+            {legacy && (
+              <Button
+                className={styles.control}
+                title="Формат видео"
+                {...buttonMenuProps("format")}
+              >
+                {draft.Format === "wide" ? (
+                  <RectangleHorizontal size={17} />
+                ) : (
+                  <RectangleVertical size={17} />
+                )}
+                <span>{draft.Format === "wide" ? "16:9" : "9:16"} · 5 с</span>
+                <ChevronDown size={14} />
+              </Button>
+            )}
           </div>
         )}
         <div className={styles.generate}>
-          {legacy&&model&&<Button
-            className={styles.model}
-            aria-label={model.Name}
-            title={"Модель · " + model.Name}
-            {...buttonMenuProps("model")}
-          >
-            {kind === "voice" ? (
-              <AudioLines size={17} />
-            ) : (
-              <Box size={17} />
-            )}
-            <span>{model.Name}</span> <ChevronDown size={15} />
-          </Button>}
-          {!legacy&&<small className={styles.generationNotice}>Генерация не подключена</small>}
+          {legacy && model && (
+            <Button
+              className={styles.model}
+              aria-label={model.Name}
+              title={"Модель · " + model.Name}
+              {...buttonMenuProps("model")}
+            >
+              {kind === "voice" ? <AudioLines size={17} /> : <Box size={17} />}
+              <span>{model.Name}</span> <ChevronDown size={15} />
+            </Button>
+          )}
+          {!legacy && (
+            <small className={styles.generationNotice}>
+              Генерация не подключена
+            </small>
+          )}
           <Button
             className={styles.submit}
             disabled={disabled}
             title={
-              !legacy ? "Подключите генерацию в настройках профиля" : state.Available < (model?.Price || 0)
-                ? "Недостаточно тестовых токенов"
-                : !draft.Prompt.trim()
-                  ? "Введите описание"
-                  : "Создать · Ctrl+Enter / Cmd+Enter"
+              !legacy
+                ? "Подключите генерацию в настройках профиля"
+                : state.Available < (model?.Price || 0)
+                  ? "Недостаточно тестовых токенов"
+                  : !draft.Prompt.trim()
+                    ? "Введите описание"
+                    : "Создать · Ctrl+Enter / Cmd+Enter"
             }
             onClick={run}
           >
@@ -247,10 +272,12 @@ export function Composer() {
                   ? "Лимит"
                   : "Создать"}
             </span>
-            {legacy&&model&&<small title="Стоимость в тестовых токенах">
-              <Coins size={14} />
-              {model.Price}
-            </small>}
+            {legacy && model && (
+              <small title="Стоимость в тестовых токенах">
+                <Coins size={14} />
+                {model.Price}
+              </small>
+            )}
             <ArrowUp size={17} />
           </Button>
         </div>
@@ -269,7 +296,9 @@ export function Composer() {
           }
           note={
             menu.kind === "camera"
-              ? legacy ? "Добавляет подсказку к описанию. В демо видео статично." : "Добавляет движение камеры в описание."
+              ? legacy
+                ? "Добавляет подсказку к описанию. В демо видео статично."
+                : "Добавляет движение камеры в описание."
               : menu.kind === "format"
                 ? "Тестовое видео · 5 секунд"
                 : "Тестовая цена за дубль"

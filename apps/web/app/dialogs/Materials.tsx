@@ -6,25 +6,50 @@ import {
   Plus,
   Trash2,
   UsersRound,
+  MapPin,
   X,
 } from "lucide-react";
 import { useEditor } from "../model/workspace";
-import { photoLimit, readPhoto, type Character } from "../model/characters";
+import { photoLimit, readPhoto, type Material } from "../model/materials";
 import { Portrait } from "../shared/Portrait";
 import { Button, Input, TextArea } from "../ui";
-import styles from "./characters.module.css";
+import styles from "./materials.module.css";
 import dialog from "./dialogs.module.css";
 
-export function Characters() {
-  const { characters, cast, toggleCharacter } = useEditor();
-  const { items, editing, status, edit } = characters;
-  if (editing) return <CharacterForm item={editing} />;
-  if (status === "loading") return <p role="status">Загружаем персонажей…</p>;
+function useCollection(location: boolean) {
+  const { characters, locations, cast, places, setPlaces, setCast } =
+    useEditor();
+  const library = location ? locations : characters;
+  const selection = location ? places : cast;
+  const setSelection = location ? setPlaces : setCast;
+  const ids = new Set(selection.map((item) => item.id));
+  const toggle = (id: string) => {
+    if (ids.has(id)) ids.delete(id);
+    else ids.add(id);
+    setSelection([...ids]);
+  };
+  return { library, ids, setSelection, toggle };
+}
+
+export function Materials({ location }: { location: boolean }) {
+  const { library, ids, setSelection, toggle } = useCollection(location);
+  const { items, editing, status, edit } = library;
+  const [query, search] = useState("");
+  const term = query.trim().toLowerCase();
+  const visible = term
+    ? items.filter((item) =>
+        (item.name + " " + item.description).toLowerCase().includes(term),
+      )
+    : items;
+  const all = visible.every((item) => ids.has(item.id));
+  const Icon = location ? MapPin : UsersRound;
+  if (editing) return <MaterialForm location={location} item={editing} />;
+  if (status === "loading") return <p role="status">Загружаем материалы…</p>;
   if (status === "error")
     return (
       <>
-        <p role="alert">Не удалось открыть хранилище персонажей в браузере.</p>
-        <Button variant="secondary" onClick={characters.reload}>
+        <p role="alert">Не удалось открыть хранилище материалов в браузере.</p>
+        <Button variant="secondary" onClick={library.reload}>
           Повторить
         </Button>
       </>
@@ -33,45 +58,78 @@ export function Characters() {
     <Button
       variant="secondary"
       className={styles.create}
-      onClick={() =>
-        edit({ id: crypto.randomUUID(), name: "", description: "", photos: [] })
-      }
+      onClick={() => {
+        search("");
+        edit({
+          id: crypto.randomUUID(),
+          name: "",
+          description: "",
+          photos: [],
+        });
+      }}
     >
       <Plus size={17} />
-      Создать персонажа
+      {location ? "Создать локацию" : "Создать персонажа"}
     </Button>
   );
   return (
     <>
       {!items.length ? (
         <div className={dialog.empty}>
-          <UsersRound size={28} strokeWidth={1.5} />
-          <strong role="status">Персонажей пока нет</strong>
+          <Icon size={28} strokeWidth={1.5} />
+          <strong role="status">
+            {location ? "Локаций пока нет" : "Персонажей пока нет"}
+          </strong>
           {create}
         </div>
       ) : (
         <>
           <div className={styles.top}>
-            <span aria-live="polite">В кадре · {cast.length}</span>
+            <span aria-live="polite">В кадре · {ids.size}</span>
             {create}
           </div>
+          {items.length > 5 && (
+            <div className={styles.search}>
+              <Input
+                type="search"
+                aria-label="Поиск по библиотеке"
+                placeholder="Поиск"
+                value={query}
+                onChange={(event) => search(event.target.value)}
+              />
+              <Button
+                disabled={!visible.length}
+                onClick={() => {
+                  const next = new Set(ids);
+                  for (const item of visible) {
+                    if (all) next.delete(item.id);
+                    else next.add(item.id);
+                  }
+                  setSelection([...next]);
+                }}
+              >
+                {all && visible.length ? "Снять выбор" : "Выбрать все"}
+              </Button>
+            </div>
+          )}
           <div
             className={styles.list}
             role="group"
-            aria-label="Персонажи для кадра"
+            aria-label={location ? "Локации для кадра" : "Персонажи для кадра"}
           >
-            {items.map((item) => {
-              const selected = cast.some((x) => x.id === item.id);
+            {!visible.length && <p role="status">Ничего не найдено</p>}
+            {visible.map((item) => {
+              const selected = ids.has(item.id);
               return (
                 <div key={item.id} className={styles.row}>
                   <Button
                     className={styles.pick}
                     aria-label={item.name}
                     aria-pressed={selected}
-                    onClick={() => toggleCharacter(item.id)}
+                    onClick={() => toggle(item.id)}
                   >
                     <span className={styles.portrait}>
-                      <Portrait photo={item.photos[0]} />
+                      <Portrait location={location} photo={item.photos[0]} />
                     </span>
                     <span className={styles.info}>
                       <strong>{item.name}</strong>
@@ -83,7 +141,10 @@ export function Characters() {
                   </Button>
                   <Button
                     className={styles.edit}
-                    aria-label={"Изменить персонажа " + item.name}
+                    aria-label={
+                      (location ? "Изменить локацию " : "Изменить персонажа ") +
+                      item.name
+                    }
                     title="Изменить"
                     onClick={() => edit(item)}
                   >
@@ -96,16 +157,23 @@ export function Characters() {
         </>
       )}
       <p className={dialog.hint}>
-        Персонажи хранятся в этом браузере. В описание видео попадут только
-        имена и описания выбранных героев.
+        Карточки хранятся в этом браузере. В описание видео добавляется только
+        текст.
       </p>
     </>
   );
 }
 
-function CharacterForm({ item }: { item: Character }) {
-  const { characters, cast, toggleCharacter } = useEditor();
-  const { edit, items, processing, setProcessing } = characters;
+function MaterialForm({
+  item,
+  location,
+}: {
+  item: Material;
+  location: boolean;
+}) {
+  const { library, ids, toggle } = useCollection(location);
+  const object = location ? "локацию" : "персонажа";
+  const { edit, items, processing, setProcessing } = library;
   const existing = items.some((x) => x.id === item.id);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
@@ -137,17 +205,19 @@ function CharacterForm({ item }: { item: Character }) {
     if (processing) return;
     const name = item.name.trim();
     if (!deleting && !name) {
-      setError("Введите имя персонажа.");
+      setError(
+        location ? "Введите название локации." : "Введите имя персонажа.",
+      );
       return;
     }
     setProcessing(true);
     setError("");
     try {
       if (deleting) {
-        await characters.remove(item.id);
-        if (cast.some((x) => x.id === item.id)) toggleCharacter(item.id);
+        await library.remove(item.id);
+        if (ids.has(item.id)) toggle(item.id);
       } else {
-        await characters.save({
+        await library.save({
           ...item,
           name,
           description: item.description.trim(),
@@ -164,7 +234,9 @@ function CharacterForm({ item }: { item: Character }) {
   if (confirm)
     return (
       <>
-        <strong>Удалить персонажа «{item.name}»?</strong>
+        <strong>
+          Удалить {object} «{item.name}»?
+        </strong>
         <p>
           Карточка и фотографии исчезнут из библиотеки и всех кадров. Текст в
           истории дублей сохранится.
@@ -198,12 +270,18 @@ function CharacterForm({ item }: { item: Character }) {
       }}
     >
       <div className={styles.top}>
-        <strong>{existing ? "Изменить персонажа" : "Новый персонаж"}</strong>
+        <strong>
+          {existing
+            ? "Изменить " + object
+            : location
+              ? "Новая локация"
+              : "Новый персонаж"}
+        </strong>
         {existing && (
           <Button
             disabled={processing}
             className={styles.edit}
-            aria-label="Удалить персонажа"
+            aria-label={"Удалить " + object}
             onClick={() => setConfirm(true)}
           >
             <Trash2 size={17} />
@@ -223,7 +301,7 @@ function CharacterForm({ item }: { item: Character }) {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
-          aria-label="Фотографии персонажа"
+          aria-label={location ? "Фотографии локации" : "Фотографии персонажа"}
           disabled={processing}
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
@@ -264,27 +342,31 @@ function CharacterForm({ item }: { item: Character }) {
         <small>JPG, PNG или WebP до 12 МБ. Первое фото станет обложкой.</small>
       </div>
       <label>
-        Имя
+        {location ? "Название" : "Имя"}
         <Input
-          aria-label="Имя персонажа"
+          aria-label={location ? "Название локации" : "Имя персонажа"}
           required
           autoFocus
           maxLength={80}
           disabled={processing}
           value={item.name}
-          placeholder="Например, Мира"
+          placeholder={location ? "Например, крыша в Токио" : "Например, Мира"}
           onChange={(e) => edit({ ...item, name: e.target.value })}
         />
       </label>
       <label>
         Описание
         <TextArea
-          aria-label="Описание персонажа"
+          aria-label={location ? "Описание локации" : "Описание персонажа"}
           rows={3}
           maxLength={1200}
           disabled={processing}
           value={item.description}
-          placeholder="Внешность, одежда, характер, особые приметы…"
+          placeholder={
+            location
+              ? "Обстановка, освещение, время суток, детали…"
+              : "Внешность, одежда, характер, особые приметы…"
+          }
           onChange={(e) => edit({ ...item, description: e.target.value })}
         />
       </label>

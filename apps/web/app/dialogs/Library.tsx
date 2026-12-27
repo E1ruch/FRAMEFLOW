@@ -1,26 +1,23 @@
-import { Characters } from "./Characters";
-import { Check, Images, UsersRound, MapPin } from "lucide-react";
+import { Materials } from "./Materials";
+import { Check } from "lucide-react";
 import { graphics } from "../model/graphics";
 import styles from "./dialogs.module.css";
 import { Button, SegmentedControl } from "../ui";
 import { useWorkspace, useEditor } from "../model/workspace";
 
-const categories = [
-  { label: "Графика", icon: Images, empty: "" },
-  { label: "Персонажи", icon: UsersRound, empty: "Персонажей пока нет" },
-  { label: "Локации", icon: MapPin, empty: "Локаций пока нет" },
-];
+const categories = ["Графика", "Персонажи", "Локации"];
 
 export function Library() {
-  const { tab, setTab, graphic, updateDraft, characters } = useEditor();
+  const { tab, setTab, graphic, updateDraft, characters, locations } =
+    useEditor();
   const { close, legacy } = useWorkspace();
-  const { icon: Icon, empty } = categories[tab];
-  if (tab === 1 && characters.editing) return <Characters />;
+  const library = tab === 1 ? characters : locations;
+  if (tab !== 0 && library.editing) return <Materials location={tab === 2} />;
   return (
     <>
       <SegmentedControl
         label="Категория материалов"
-        options={categories.map(({ label }, value) => ({ label, value }))}
+        options={categories.map((label, value) => ({ label, value }))}
         value={tab}
         onChange={setTab}
       />
@@ -52,16 +49,12 @@ export function Library() {
             })}
           </div>
           <p className={styles.hint}>
-            Стиль добавится к описанию видео.{legacy?" В демо клип останется прежним.":""}
+            Стиль добавится к описанию видео.
+            {legacy ? " В демо клип останется прежним." : ""}
           </p>
         </>
-      ) : tab === 1 ? (
-        <Characters />
       ) : (
-        <div role="status" className={styles.empty}>
-          <Icon size={28} strokeWidth={1.5} />
-          {empty}
-        </div>
+        <Materials key={tab} location={tab === 2} />
       )}
       <Button variant="primary" onClick={close}>
         Готово

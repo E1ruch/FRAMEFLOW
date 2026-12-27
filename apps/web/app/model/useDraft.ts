@@ -1,4 +1,4 @@
-import { useCharacters } from "./characters";
+import { useMaterials, type Material } from "./materials";
 import { useState } from "react";
 import { type Take, type Shot, type ResponseData } from "./types";
 import type { modes } from "./catalog";
@@ -17,13 +17,16 @@ export function useDraft(
   models: ResponseData["Models"],
   legacy: boolean,
 ) {
-  const characters = useCharacters(storageKey);
+  const characters = useMaterials(storageKey, "characters");
+  const locations = useMaterials(storageKey, "locations");
   const [tab, setTab] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [modesByDraft,setModesByDraft]=useState<Record<string,"video"|"voice">>({});
+  const [modesByDraft, setModesByDraft] = useState<
+    Record<string, "video" | "voice">
+  >({});
   const draftKey = storageKey + ":" + shot?.ID;
   function forEditor(value: Draft): Draft {
-    if(!legacy)return {...value,Model:"",Refs:[]};
+    if (!legacy) return { ...value, Model: "", Refs: [] };
     if (!models.some((m) => m.ID === value.Model && m.Kind === "image"))
       return value;
     return {
@@ -37,46 +40,68 @@ export function useDraft(
       JSON.parse(localStorage.getItem(draftKey) || "null") ||
       (take
         ? fromTake(take)
-        : { Model: legacy ? (models.find(m=>m.Kind==="video")?.ID||"cinema") : "", Prompt: "", Format: "wide", Refs: [] }),
+        : {
+            Model: legacy
+              ? models.find((m) => m.Kind === "video")?.ID || "cinema"
+              : "",
+            Prompt: "",
+            Format: "wide",
+            Refs: [],
+          }),
   );
-  const model = legacy ? (models.find((x) => x.ID === draft.Model) || models[0]) : undefined;
-  const fallbackKind=modesByDraft[draftKey] || (localStorage.getItem(draftKey+":kind")==="voice"?"voice":"video");
-  const kind=model?.Kind==="voice"?"voice":model?.Kind==="video"?"video":fallbackKind;
+  const model = legacy
+    ? models.find((x) => x.ID === draft.Model) || models[0]
+    : undefined;
+  const fallbackKind =
+    modesByDraft[draftKey] ||
+    (localStorage.getItem(draftKey + ":kind") === "voice" ? "voice" : "video");
+  const kind =
+    model?.Kind === "voice"
+      ? "voice"
+      : model?.Kind === "video"
+        ? "video"
+        : fallbackKind;
   const graphic =
     kind === "video"
       ? graphics.find((item) => item.id === draft.graphic)
       : undefined;
-  const ids = draft.characterIds ?? [];
-  const cast =
-    kind === "video"
-      ? ids.flatMap(
-          (id) => characters.items.find((item) => item.id === id) ?? [],
-        )
-      : [];
-  const castPending =
-    kind === "video" && ids.length > 0 && characters.status !== "ready";
-  const promptSuffix =
-    cast
+  function selected(items: Material[], ids: string[] = []) {
+    if (kind !== "video" || !ids.length) return [];
+    const byId = new Map(items.map((item) => [item.id, item]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+  const cast = selected(characters.items, draft.characterIds);
+  const places = selected(locations.items, draft.locationIds);
+  const waitingFor = [
+    draft.characterIds?.length && characters.status,
+    draft.locationIds?.length && locations.status,
+  ];
+  const materialsPending =
+    kind === "video" &&
+    (waitingFor.includes("loading") || waitingFor.includes("error"));
+  const materialsError = waitingFor.includes("error");
+  const materialLines = (label: string, items: Material[]) =>
+    items
       .map(
         (item) =>
-          "\n\nПерсонаж: " +
+          "\n\n" +
+          label +
+          ": " +
           item.name +
-          (item.description ? ". " + item.description : ""),
+          (!draft.namesOnly && item.description ? ". " + item.description : ""),
       )
-      .join("") + (graphic ? styleLine(graphic) : "");
+      .join("");
+  const promptSuffix =
+    materialLines("Персонаж", cast) +
+    materialLines("Локация", places) +
+    (graphic ? styleLine(graphic) : "");
   const updateDraft = (change: Partial<Draft>) => {
     const next = forEditor({ ...draft, ...change });
     localStorage.setItem(draftKey, JSON.stringify(next));
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
   };
-  const toggleCharacter = (id: string) => {
-    const current = cast.map((item) => item.id);
-    updateDraft({
-      characterIds: current.includes(id)
-        ? current.filter((key) => key !== id)
-        : [...current, id],
-    });
-  };
+  const setCast = (characterIds: string[]) => updateDraft({ characterIds });
+  const setPlaces = (locationIds: string[]) => updateDraft({ locationIds });
   const toggleReference = (n: number) =>
     updateDraft({
       Refs: draft.Refs.includes(n)
@@ -84,14 +109,14 @@ export function useDraft(
         : [...draft.Refs, n],
     });
   const selectMode = (kind: (typeof modes)[number]["kind"]) => {
-    if(!legacy){
-      setModesByDraft(previous=>({...previous,[draftKey]:kind}));
-      localStorage.setItem(draftKey+":kind",kind);
+    if (!legacy) {
+      setModesByDraft((previous) => ({ ...previous, [draftKey]: kind }));
+      localStorage.setItem(draftKey + ":kind", kind);
       return;
     }
     if (model?.Kind !== kind) {
-      const next=models.find(x=>x.Kind===kind);
-      if(next)updateDraft({Model:next.ID,Format:"wide"});
+      const next = models.find((x) => x.Kind === kind);
+      if (next) updateDraft({ Model: next.ID, Format: "wide" });
     }
   };
 
@@ -99,11 +124,16 @@ export function useDraft(
     draft,
     characters,
     cast,
-    castPending,
-    toggleCharacter,
+    locations,
+    places,
+    setPlaces,
+    setCast,
+    materialsPending,
+    materialsError,
     graphic,
     promptSuffix,
-    model, kind,
+    model,
+    kind,
     updateDraft,
     toggleReference,
     tab,

@@ -119,9 +119,12 @@ try {
       };
     });
     await click("Сохранить");
-    await dialog.getByRole("alert").filter({hasText:"Не удалось записать"}).waitFor();
-    assert.equal(await description.inputValue(),"Красная куртка");
-    assert.equal(await dialog.locator("img").count(),2);
+    await dialog
+      .getByRole("alert")
+      .filter({ hasText: "Не удалось записать" })
+      .waitFor();
+    assert.equal(await description.inputValue(), "Красная куртка");
+    assert.equal(await dialog.locator("img").count(), 2);
     await click("Сохранить");
     await button("Мира").press("Space");
     await capture("people");
@@ -146,6 +149,38 @@ try {
     await name.fill("Лев");
     await click("Сохранить");
     await click("Лев");
+    await click("Локации");
+    await click("Создать локацию");
+    await page.getByLabel("Название локации").fill("Крыша");
+    await page.getByLabel("Описание локации").fill("Неон и дождь");
+    await file.setInputFiles(
+      ["01", "03"].map((n) =>
+        fileURLToPath(
+          new URL("./public/landing/scene-" + n + ".jpg", import.meta.url),
+        ),
+      ),
+    );
+    await button("Убрать фото 2").waitFor();
+    await capture("placeForm");
+    await click("Сохранить");
+    await button("Крыша").press("Space");
+    await capture("placeList");
+    await click("Готово");
+    const place = button("Убрать локацию Крыша");
+    await place.locator("img").evaluate((el) => el.decode());
+    await click("Кадр 2");
+    assert.equal(await place.count(), 0);
+    await click("Кадр 1");
+    await page.reload();
+    await place.locator("img").evaluate((el) => el.decode());
+    await click("Библиотека материалов");
+    await click("Локации");
+    await click("Изменить локацию Крыша");
+    await click("Убрать фото 2");
+    await page.getByLabel("Описание локации").fill("Вечерний город");
+    await click("Сохранить");
+    await button("Крыша").waitFor();
+    assert.equal(await button("Крыша").getAttribute("aria-pressed"), "true");
     await click("Готово");
     await button("Убрать персонажа Лев").waitFor();
     await click("Диалоги");
@@ -163,7 +198,7 @@ try {
       await request;
       assert.equal(
         run.Input.Prompt,
-        "Вечер\n\nПерсонаж: Мира. Синяя куртка\n\nПерсонаж: Лев",
+        "Вечер\n\nПерсонаж: Мира. Синяя куртка\n\nПерсонаж: Лев\n\nЛокация: Крыша. Вечерний город",
       );
       assert.deepEqual(run.Input.Refs, []);
       assert.ok(!JSON.stringify(run).includes("blob:"));
@@ -172,6 +207,8 @@ try {
       await page.reload();
       await library();
       await page.getByText("Персонажей пока нет").waitFor();
+      await click("Локации");
+      await page.getByText("Локаций пока нет").waitFor();
       user = "first";
       await page.reload();
     }
@@ -183,10 +220,50 @@ try {
     await click("Удалить");
     await button("Лев").waitFor();
     assert.equal(await button("Мира").count(), 0);
+    if (demo) {
+      for (let i = 1; i <= 50; i++) {
+        await click("Создать персонажа");
+        await name.fill("Герой " + i);
+        await description.fill("Длинное описание ".repeat(6));
+        await click("Сохранить");
+      }
+      await click("Выбрать все");
+      await page.getByText("В кадре · 51").waitFor();
+      const search = page.getByLabel("Поиск по библиотеке");
+      await search.fill("Герой 50");
+      await click("Снять выбор");
+      await page.getByText("В кадре · 50").waitFor();
+      await click("Выбрать все");
+      await search.fill("");
+      await capture("crowd");
+      await click("Готово");
+      await page.getByText(/Сократите описание/).waitFor();
+      await page.getByRole("checkbox", { name: /Только имена/ }).check();
+      await page.reload();
+      await button("Убрать персонажа Герой 50").waitFor();
+      const sent = page.waitForRequest((req) =>
+        req.url().endsWith("/api/command"),
+      );
+      await page.getByLabel("Описание кадра").press("Control+Enter");
+      const data = (await sent).postDataJSON().Input;
+      assert.equal(data.Prompt.match(/Персонаж: /g).length, 51);
+      assert.ok(
+        data.Prompt.includes("Локация: Крыша") &&
+          !data.Prompt.includes("Длинное описание"),
+      );
+      await library();
+    }
+    await click("Локации");
+    await click("Изменить локацию Крыша");
+    await click("Удалить локацию");
+    await click("Удалить");
+    await page.getByText("Локаций пока нет").waitFor();
+    await click("Готово");
+    assert.equal(await place.count(), 0);
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Characters OK: account, legacy, isolation, photos, invalid file, editing, multiple selection, reload, prompt, removal",
+    "Characters and locations OK: 51 selected, search, account, legacy, isolation, photos, invalid file, editing, multiple selection, reload, prompt, removal",
   );
 } finally {
   await browser.close();

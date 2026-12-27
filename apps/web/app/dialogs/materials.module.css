@@ -188,3 +188,22 @@
     gap: 5px;
   }
 }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.search button {
+  flex: none;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 40px;
+}
+.list {
+  max-height: clamp(160px, 39dvh, 410px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: -4px;
+}

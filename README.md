@@ -40,7 +40,7 @@ go run ./cmd/happywan -action quote -region eu-central-1 -resolution 720P -durat
 
 - `make test` запускает тесты Go и проверку типов TypeScript.
 - `cd backend && go test -race ./...` проверяет гонки данных.
-- `node apps/web/characters-check.mjs` проверяет [локальные карточки персонажей](docs/delivery/local-demo.md#локальные-персонажи-ff-ui8) в Chrome на запущенном dev-сервере с заглушками API.
+- `node apps/web/characters-check.mjs` проверяет [локальные карточки персонажей и локаций](docs/delivery/local-demo.md#локальные-персонажи-ff-ui8) и выбор 51 персонажа в Chrome на запущенном dev-сервере с заглушками API.
 - `node apps/web/workspace-check.mjs` проверяет открытый dev-сервер в отдельном Chrome; все запросы к API мокируются, реальные данные и платный API не затрагиваются.
 - `make smoke` собирает Next.js для проверки в установленном Chrome. Использует порты 18983 и 18984, отдельное временное хранилище и тестовую конфигурацию из .env. Для обычной сборки после проверки выполнить `npm run build --prefix apps/web` с нужным API_PORT.
 

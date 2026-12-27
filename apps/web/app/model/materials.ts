@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 
-export type Character = {
+export type Material = {
   id: string;
   name: string;
   description: string;
   photos: Blob[];
 };
 
-const storeName = "characters";
+type Store = "characters" | "locations";
 
 async function transaction<T>(
+  storeName: Store,
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
 ) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("frameflow-cast", 1);
+    const request = indexedDB.open(
+      storeName === "characters" ? "frameflow-cast" : "frameflow-locations",
+      1,
+    );
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore(storeName, {
         keyPath: ["owner", "id"],
@@ -36,18 +40,18 @@ async function transaction<T>(
   }
 }
 
-export function useCharacters(owner: string) {
-  const [items, setItems] = useState<Character[]>([]);
+export function useMaterials(owner: string, storeName: Store) {
+  const [items, setItems] = useState<Material[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
   const [revision, retry] = useState(0);
   const [processing, setProcessing] = useState(false);
-  const [editing, edit] = useState<Character | null>(null);
+  const [editing, edit] = useState<Material | null>(null);
   useEffect(() => {
     let active = true;
     setStatus("loading");
-    transaction<Character[]>("readonly", (store) =>
+    transaction<Material[]>(storeName, "readonly", (store) =>
       store.index("owner").getAll(owner),
     )
       .then((rows) => {
@@ -61,14 +65,18 @@ export function useCharacters(owner: string) {
     return () => {
       active = false;
     };
-  }, [owner, revision]);
-  async function save(item: Character) {
-    await transaction("readwrite", (store) => store.put({ ...item, owner }));
+  }, [owner, storeName, revision]);
+  async function save(item: Material) {
+    await transaction(storeName, "readwrite", (store) =>
+      store.put({ ...item, owner }),
+    );
     setItems((rows) => [item, ...rows.filter((row) => row.id !== item.id)]);
     edit(null);
   }
   async function remove(id: string) {
-    await transaction("readwrite", (store) => store.delete([owner, id]));
+    await transaction(storeName, "readwrite", (store) =>
+      store.delete([owner, id]),
+    );
     setItems((rows) => rows.filter((row) => row.id !== id));
     edit(null);
   }
