@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
-import { GlassBadge } from "@/components/liquid-glass/glass-badge";
 import { Button } from "../ui";
 import { useWorkspace, useEditor } from "../model/workspace";
 import styles from "./rail.module.css";
@@ -44,29 +42,7 @@ const icons = {
       </g>
     </>
   ),
-  plans: (
-    <>
-      <rect x="2" y="5" width="20" height="14" rx="4" />
-      <path d="M2 10H22" />
-      <path className={styles.stripe} d="M6 15h4" />
-    </>
-  ),
-  contacts: (
-    <>
-      <path d="M3 11.5C3 6 7 3 12 3S21 6 21 11.5 17 20 12 20Q10 20 8 19L3 21 4.5 16Q3 14 3 11.5Z" />
-      {[8, 12, 16].map((x) => (
-        <circle
-          key={x}
-          className={styles.dot}
-          cx={x}
-          cy="11.5"
-          r="1.1"
-          fill="currentColor"
-          stroke="none"
-        />
-      ))}
-    </>
-  ),
+
 };
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -146,24 +122,7 @@ export function ProjectRail() {
         >
           <Icon name="series" />
           <span>Мои сериалы</span>
-          <GlassBadge
-            className="relative ml-auto bg-violet-600"
-            speed={0.19}
-            dotColor="#e0cdff"
-          >
-            Хит
-          </GlassBadge>
         </Button>
-      </div>
-      <div>
-        <Button onClick={() => open("plans")}>
-          <Icon name="plans" />
-          Тарифы
-        </Button>
-        <Link href="/contacts">
-          <Icon name="contacts" />
-          Контакты
-        </Link>
       </div>
     </nav>
   );

@@ -1,6 +1,5 @@
 export const dialogTitles = {
   sections: "Меню",
-  plans: "Тарифы",
   imageProject: "Новый сериал для картинки",
   menu: "Меню",
   projects: "Мои сериалы",
@@ -11,7 +10,7 @@ export const dialogTitles = {
   camera: "Движение камеры",
   format: "Формат видео",
   takes: "История дублей",
-  wallet: "Баланс",
+  wallet: "Тестовый лимит",
   login: "Тестовый профиль",
   help: "Как работает демо",
 } as const;

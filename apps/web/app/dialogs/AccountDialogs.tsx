@@ -10,7 +10,7 @@ export function Wallet() {
       <h2>
         {state.Available} доступно · {state.Reserved} в резерве
       </h2>
-      <p>Тестовые токены. Реальные платежи отключены.</p>
+      <p>Внутренний лимит демонстрации. Покупки и реальные списания отсутствуют.</p>
       {state.Ledger.slice()
         .reverse()
         .map((x, i) => (
@@ -74,28 +74,6 @@ export function Help() {
       </p>
       <Button variant="primary" onClick={close}>
         Понятно
-      </Button>
-    </>
-  );
-}
-
-export function Plans() {
-  const {
-    data: { Models },
-    navigation: { open },
-  } = useWorkspace();
-  return (
-    <>
-      <p>
-        Стоимость одного запуска в тестовых токенах. Покупки в демо отключены.
-      </p>
-      {Models.map(({ ID, Name, Price }) => (
-        <Card key={ID} variant="row">
-          <b>{Name}</b> {Price.toLocaleString("ru-RU")} ток.
-        </Card>
-      ))}
-      <Button variant="secondary" onClick={() => open("wallet")}>
-        Посмотреть баланс
       </Button>
     </>
   );

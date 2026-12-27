@@ -1,7 +1,7 @@
 import { RetryButton } from "./RetryButton";
 import shell from "./shell.module.css";
 import { Button } from "../ui";
-import { Plus, Coins, X } from "lucide-react";
+import { Coins, X } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 
 export function Brand() {
@@ -32,13 +32,12 @@ export function Account() {
         Демо
       </Button>
       <Button
-        title="Баланс токенов"
+        title="Тестовый лимит"
         className={shell.balance}
         onClick={() => open("wallet")}
       >
         <Coins />
         {data.State.Available.toLocaleString("ru-RU")}
-        <Plus />
       </Button>
       <Button
         className={shell.avatar}

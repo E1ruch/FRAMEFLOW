@@ -120,16 +120,12 @@ try {
   };
   await fit(1280);
   await checkRail();
-  await rail
-    .getByText("Хит", { exact: true })
-    .first()
-    .waitFor({ state: "attached" });
-  await rail.getByRole("link", { name: "Контакты" }).click();
-  await page.getByRole("heading", { name: "Контакты" }).waitFor();
-  await page.getByRole("link", { name: "На главную" }).click();
-  await click("Тарифы");
-  await page.getByRole("dialog").getByText("Cinema Pro").waitFor();
-  await page.keyboard.press("Escape");
+  assert.equal(await rail.getByText("Хит", { exact: true }).count(), 0);
+  assert.equal(await rail.getByRole("link", { name: "Контакты" }).count(), 0);
+  assert.equal(await rail.getByRole("button", { name: "Тарифы" }).count(), 0);
+  await page.goto(base + "/contacts");
+  await page.getByRole("heading", { name: "Неоновый след" }).waitFor();
+  assert.equal(page.url(), base + "/");
   await click("Картинка");
   const imagePrompt = page.getByRole("textbox", { name: "Описание картинки" });
   await imagePrompt.waitFor();
