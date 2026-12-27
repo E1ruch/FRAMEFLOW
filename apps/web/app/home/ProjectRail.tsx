@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassBadge } from "@/components/liquid-glass/glass-badge";
 import { Button } from "../ui";
 import { useWorkspace, useEditor } from "../model/workspace";
@@ -88,34 +89,63 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 export function ProjectRail() {
   const {
-    navigation: { goHome, open, project, episode, shot, navigate },
+    navigation: {
+      inImages,
+      goHome,
+      openImages,
+      open,
+      project,
+      episode,
+      shot,
+      navigate,
+    },
   } = useWorkspace();
   const { selectMode } = useEditor();
-  function create(mode: "video" | "image") {
-    if (!project) return open(mode === "image" ? "imageProject" : "project");
-    selectMode(mode);
+  function createVideo() {
+    if (!project) return open("project");
+    selectMode("video");
     navigate([project.ID, episode.ID, shot.ID]);
   }
   return (
     <nav className={styles.rail} aria-label="Разделы">
       <div>
-        <Button aria-current="page" onClick={goHome}>
-          <Icon name="home" />
-          Главная
-        </Button>
-        <Button onClick={() => create("image")}>
-          <Icon name="image" />
-          Картинка
-        </Button>
-        <Button onClick={() => create("video")}>
+        {(["home", "image"] as const).map((name) => {
+          const home = name === "home";
+          const action = home ? goHome : openImages;
+          const label = home ? "Главная" : "Картинка";
+          return home === inImages ? (
+            <Button key={name} onClick={action}>
+              <Icon name={name} />
+              {label}
+            </Button>
+          ) : (
+            <GlassButton
+              key={name}
+              aria-current="page"
+              onClick={action}
+              size="lg"
+              icon={<Icon name={name} />}
+              iconPosition="start"
+              material="tinted"
+              className="rounded-2xl bg-[#34452a] text-(--accent) border-0 justify-start! px-3! gap-3!"
+            >
+              {label}
+            </GlassButton>
+          );
+        })}
+        <Button onClick={createVideo}>
           <Icon name="video" />
           Видео
         </Button>
       </div>
       <div>
-        <Button onClick={() => open("projects")} aria-label="Мои сериалы">
+        <Button
+          className={styles.projects}
+          onClick={() => open("projects")}
+          aria-label="Мои сериалы"
+        >
           <Icon name="series" />
-          Мои сериалы
+          <span>Мои сериалы</span>
           <GlassBadge
             className="relative ml-auto bg-violet-600"
             speed={0.19}

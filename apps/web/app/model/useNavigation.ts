@@ -9,11 +9,11 @@ export function useNavigation(storageKey: string, projects: Project[]) {
   const [selection, setSelection] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem(storageKey) || "[]"),
   );
-  const [editing, setEditing] = useState(() => location.search === "?studio");
+  const [screen, setScreen] = useState(() => location.search);
   const [slide, setSlide] = useState(0);
   useEffect(() => {
     const sync = () => {
-      setEditing(location.search === "?studio");
+      setScreen(location.search);
       setSlide(0);
       open("");
     };
@@ -22,21 +22,20 @@ export function useNavigation(storageKey: string, projects: Project[]) {
   }, []);
 
   const current = resolveSelection(projects, selection, viewedId);
-  const inStudio = editing && !!current.project;
-  const goHome = () => {
-    if (editing) window.history.pushState(null, "", "/");
-    setEditing(false);
+  const inImages = screen === "?image";
+  const inStudio = screen === "?studio" && !!current.project;
+  function show(next: string) {
+    if (screen !== next) window.history.pushState(null, "", next || "/");
+    setScreen(next);
     setSlide(0);
     open("");
-  };
-  const navigate = (ids: string[], enter = true) => {
-    if (enter && !editing) window.history.pushState(null, "", "?studio");
-    setEditing(enter);
-    setSlide(0);
+  }
+  const goHome = () => show("");
+  const navigate = (ids: string[], enter: boolean | "image" = true) => {
+    show(enter === "image" ? "?image" : enter ? "?studio" : "");
     localStorage.setItem(storageKey, JSON.stringify(ids));
     setSelection(ids);
     setViewedTake("");
-    open("");
   };
 
   const { project, episode, shot, shotNumber } = current;
@@ -64,6 +63,8 @@ export function useNavigation(storageKey: string, projects: Project[]) {
     modal,
     open,
     inStudio,
+    inImages,
+    openImages: () => show("?image"),
     goHome,
     navigate,
     slide,

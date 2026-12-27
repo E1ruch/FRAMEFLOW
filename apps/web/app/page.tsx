@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { useStudioQuery } from "./model/api";
 import { WorkspaceProvider, useWorkspace } from "./model/workspace";
+import { ImageStudio } from "./images/ImageStudio";
 import { Studio } from "./studio/Studio";
 import { Home } from "./home/Home";
 import { Dialogs } from "./dialogs/Dialogs";
@@ -50,13 +51,19 @@ function Session() {
 }
 function Workspace() {
   const {
-    navigation: { inStudio, modal },
+    navigation: { inStudio, inImages, modal },
   } = useWorkspace();
   return (
     <div
-      className={inStudio ? shell.workspace : cx(shell.home, homeStyles.home)}
+      className={
+        inImages
+          ? undefined
+          : inStudio
+            ? shell.workspace
+            : cx(shell.home, homeStyles.home)
+      }
     >
-      {inStudio ? <Studio /> : <Home />}
+      {inImages ? <ImageStudio /> : inStudio ? <Studio /> : <Home />}
       {modal && <Dialogs name={modal} />}
     </div>
   );

@@ -47,3 +47,8 @@ h2 {
     transition: none !important;
   }
 }
+
+/* Сбрасываем рамку браузера до первого кадра раскрытия GlassSelect. */
+[data-glass-popup]:has([role="listbox"]) {
+  border: 0;
+}

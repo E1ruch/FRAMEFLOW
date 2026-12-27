@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,8 @@ type Model struct {
 	ID, Name, Kind string
 	Price          int
 }
+
+var ImageRatios = map[string]image.Point{"1:1": {1, 1}, "3:4": {3, 4}, "4:3": {4, 3}, "16:9": {16, 9}, "9:16": {9, 16}}
 
 var Models = []Model{{"cinema", "Cinema Pro", "video", 30}, {"fast", "Motion Fast", "video", 15}, {"image", "Frame Pro", "image", 12}, {"light", "Sketch Fast", "image", 6}, {"voice", "Милена", "voice", 5}}
 
@@ -170,7 +173,8 @@ func (s *State) apply(c Command, delay time.Duration) (string, error) {
 				if s.Available < m.Price {
 					return "", errors.New("Недостаточно тестовых токенов")
 				}
-				if v.Format != "wide" && v.Format != "tall" {
+				_, ratio := ImageRatios[v.Format]
+				if v.Format != "wide" && v.Format != "tall" && !(m.Kind == "image" && ratio) {
 					return "", errors.New("Неверный формат")
 				}
 				n := len(h.Takes)%8 + 1

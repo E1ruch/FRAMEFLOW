@@ -157,7 +157,12 @@ func main() {
 								if r.URL.Query().Has("download") {
 									w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=E%02d-K%03d-V%02d-%s%s", j+1, k+1, i+1, t.ID[:6], filepath.Ext(t.File)))
 								}
-								http.ServeFile(w, r, filepath.Join("fixtures", t.File))
+								path := filepath.Join("fixtures", t.File)
+								if _, ok := studio.ImageRatios[t.Input.Format]; ok && strings.HasSuffix(t.File, ".jpg") {
+									serveImage(w, r, path, t.Input.Format)
+								} else {
+									http.ServeFile(w, r, path)
+								}
 								return
 							}
 						}

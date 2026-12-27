@@ -47,6 +47,8 @@ export function CreateForm() {
             if (modal === "imageProject") {
               const created = result.State.Projects.find((x) => x.ID === id);
               if (created) startImage(created.Episodes[0].Shots[0].ID);
+              navigate([id], "image");
+              return;
             }
             navigate(action === "project" ? [id] : [project.ID, id]);
           },
