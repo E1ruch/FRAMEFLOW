@@ -85,6 +85,9 @@ func main() {
 	router := chi.NewRouter()
 	accounts := newAccounts(db, redisAccountSessions{r: db.Cluster.Sessions, prefix: "frameflow:" + prefix + "auth:"}, configuredWebPort(), apiPort, legacy)
 	router.Handle("/api/auth/*", http.HandlerFunc(accounts.auth))
+	byok := configuredBYOK(accounts, db)
+	router.Handle("/api/account/openrouter", http.HandlerFunc(byok.settings))
+	router.Handle("/api/video/*", http.HandlerFunc(byok.video))
 	router.Handle("/api/happywan", accounts.owner(happy))
 	router.Handle("/api/happywan/*", accounts.owner(happy))
 	router.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +216,7 @@ func main() {
 	stop, unsubscribe := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer unsubscribe()
 	go happy.Run(stop)
+	go byok.Run(stop)
 	done := make(chan struct{})
 	go func() {
 		<-stop.Done()

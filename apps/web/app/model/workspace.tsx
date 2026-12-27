@@ -3,6 +3,7 @@ import { type ResponseData } from "./types";
 import { useCommand } from "./useCommand";
 import { useNavigation } from "./useNavigation";
 import { useDraft } from "./useDraft";
+import { useVideoConnection } from "../video/api";
 import type { Session } from "../auth/api";
 
 type RefreshFailure = (() => Promise<unknown>) | null;
@@ -10,13 +11,14 @@ type RefreshFailure = (() => Promise<unknown>) | null;
 function useWorkspaceState(data: ResponseData, refresh: RefreshFailure, session:Session, logout:()=>Promise<void>, unauthorized:()=>void) {
   const legacy=session.mode==="legacy";
   const storageKey = "frameflow:" + (legacy ? data.User : session.user!.id);
+  const videoConnection=useVideoConnection(session.user?.id||"",!legacy);
   const navigation = useNavigation(storageKey, data.State.Projects);
   const commands = useCommand(storageKey, () => navigation.open(""),legacy,unauthorized);
   function close() {
     navigation.open(navigation.modal ? navigation.view : "");
     commands.clearError();
   }
-  return { navigation, commands, storageKey, data, refresh, close, session, legacy, logout };
+  return { navigation, commands, storageKey, data, refresh, close, session, legacy, logout, unauthorized, videoConnection };
 }
 
 const WorkspaceContext = createContext<ReturnType<

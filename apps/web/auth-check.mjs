@@ -27,6 +27,7 @@ try{
     }
     if(path.endsWith("/logout")){signed=false;return give(session());}
   }
+  if(path==="/api/account/openrouter")return give({configured:false,available:true});
   if(path==="/api/state"){
     stateReads++;
     if(!signed||expiredState){signed=false;return give({error:"Сессия истекла"},401);}

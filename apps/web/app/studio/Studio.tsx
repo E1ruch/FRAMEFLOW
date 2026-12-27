@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import type { Scene } from "../happywan/scene";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import shell from "../shared/shell.module.css";
 import styles from "./studio.module.css";
 import { Button, cx } from "../ui";
@@ -29,6 +31,8 @@ import { CreateForm } from "../dialogs/Projects";
 import { Library } from "../dialogs/Library";
 import { Takes } from "../dialogs/Takes";
 import { Wallet, Login, Help } from "../dialogs/AccountDialogs";
+
+const Video = dynamic(() => import("../happywan/HappyWanWorkspace").then(module => module.HappyWanWorkspace), { ssr: false });
 
 const panels = {
   project: CreateForm,
@@ -133,14 +137,16 @@ function EditorPanel({ name }: { name: "preview" | "takes" }) {
 }
 
 export function Studio() {
+  const [scene, setScene] = useState<Scene>();
   const {
+    session, unauthorized, legacy,
     navigation: { open, project, episode, shotNumber, view, modal },
     commands: { busy },
     close,
   } = useWorkspace();
   const gridButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!view || modal) return;
+    if (scene || !view || modal) return;
     function escape(event: KeyboardEvent) {
       if (
         event.key === "Escape" &&
@@ -155,7 +161,12 @@ export function Studio() {
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [view, modal, close, busy]);
+  }, [view, modal, close, busy, scene]);
+  if (scene) return (
+    <div style={{gridColumn:"1/-1", minWidth:0, height:"100dvh", overflow:"auto"}}>
+      <Video account={!legacy} accountID={session.user?.id} onUnauthorized={unauthorized} scene={scene} onBack={() => setScene(undefined)} />
+    </div>
+  );
   return (
     <>
       <aside className={cx(shell.aside, styles.sidebar)}>
@@ -227,7 +238,7 @@ export function Studio() {
         </div>
         {project && (
           <div className={styles.dock}>
-            <Composer />
+            <Composer onVideo={setScene} />
           </div>
         )}
       </main>

@@ -115,7 +115,7 @@ func (a *accountsAPI) valid(r *http.Request, owner bool) bool {
 	if r.Method == "GET" || r.Method == "HEAD" {
 		return true
 	}
-	if r.Method != "POST" || !a.origins[r.Header.Get("Origin")] {
+	if (r.Method != "POST" && r.Method != "DELETE") || !a.origins[r.Header.Get("Origin")] {
 		return false
 	}
 	if owner {

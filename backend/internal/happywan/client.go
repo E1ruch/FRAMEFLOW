@@ -67,26 +67,32 @@ func Quote(region string, r Request) (int64, error) {
 	default:
 		return 0, errors.New("unsupported ratio")
 	}
-	frames, refs := map[string]bool{}, 0
-	for _, m := range r.Input.Media {
-		u, err := url.Parse(m.URL)
-		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" || u.Fragment != "" {
-			return 0, errors.New("image URL must be HTTPS")
+	if len(r.Input.Media) > 0 && strings.HasPrefix(r.Input.Media[0].URL, "data:") {
+		if !validReferences(r.Input.Media, maxReferences) {
+			return 0, errors.New("invalid references")
 		}
-		switch m.Type {
-		case "first_frame", "last_frame":
-			if frames[m.Type] {
-				return 0, errors.New("duplicate frame")
+	} else {
+		frames, refs := map[string]bool{}, 0
+		for _, m := range r.Input.Media {
+			u, err := url.Parse(m.URL)
+			if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" || u.Fragment != "" {
+				return 0, errors.New("image URL must be HTTPS")
 			}
-			frames[m.Type] = true
-		case "reference_image":
-			refs++
-		default:
-			return 0, errors.New("only image inputs supported")
+			switch m.Type {
+			case "first_frame", "last_frame":
+				if frames[m.Type] {
+					return 0, errors.New("duplicate frame")
+				}
+				frames[m.Type] = true
+			case "reference_image":
+				refs++
+			default:
+				return 0, errors.New("only image inputs supported")
+			}
 		}
-	}
-	if refs > 50 || (refs > 0 && len(frames) > 0) {
-		return 0, errors.New("frame and reference modes cannot be combined")
+		if refs > maxReferences || (refs > 0 && len(frames) > 0) {
+			return 0, errors.New("frame and reference modes cannot be combined")
+		}
 	}
 	var rates map[string]int64
 	switch region {
@@ -124,6 +130,7 @@ type Response struct {
 
 type Client struct {
 	router                bool
+	scopeVersion          string
 	endpoint, key, region string
 	api, media            *http.Client
 }

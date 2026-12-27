@@ -313,3 +313,11 @@
   flex: none;
   font-size: 12px;
 }
+.generate:has(.submit + .submit) { flex-wrap: wrap; }
+@media (max-width:820px) {
+  .generate .submit:first-child, .generate .model + .submit { grid-column:1/-1; }
+  .generate:has(.model + .submit + .submit) .model {grid-row:2;}
+  .generate:has(.model + .submit + .submit) .submit:last-child {grid-row:2; grid-column:2;}
+  .generate .model + .submit:last-child {grid-column:auto;}
+}
+@media(max-width:560px){.settings{flex-wrap:wrap;justify-content:flex-start}.settings .control{flex:none}.generate{min-width:0}}

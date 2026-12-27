@@ -46,6 +46,9 @@ try {
       ],
     },
   };
+  let quote,
+    submission,
+    rejectQuote = true;
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/session")
@@ -56,6 +59,70 @@ try {
           user: { id: user, email: user + "@example.test", username: user },
         },
       });
+    if (path === "/api/account/openrouter")
+      return route.fulfill({
+        json: { configured: true, available: true, key: { label: "test" } },
+      });
+    if (path.startsWith(legacy ? "/api/happywan/" : "/api/video/")) {
+      const provider = legacy ? "happywan" : "openrouter";
+      const model = {
+        provider,
+        id: legacy ? "happywan" : "alibaba/happywan",
+        name: "HappyWan",
+        durations: [5],
+        ratios: ["16:9", "9:16"],
+        resolutions: ["720p"],
+        pricing_available: true,
+        reference_limit: 50,
+      };
+      if (path.endsWith("/config"))
+        return route.fulfill({
+          json: {
+            enabled: true,
+            authenticated: true,
+            default_provider: provider,
+            providers: [{ id: provider, enabled: true, configured: true }],
+          },
+        });
+      if (path.endsWith("/models"))
+        return route.fulfill({
+          json: {
+            models: [
+              {
+                ...model,
+                id: "frame-only",
+                name: "Frames",
+                reference_limit: 0,
+              },
+              model,
+            ],
+          },
+        });
+      if (path.endsWith("/quote")) {
+        quote = route.request().postDataJSON();
+        if (rejectQuote) {
+          rejectQuote = false;
+          return route.fulfill({
+            status: 503,
+            json: { error: "Расчёт недоступен" },
+          });
+        }
+        return route.fulfill({ json: { estimated_micro_usd: 120000 } });
+      }
+      if (path.endsWith("/jobs")) {
+        if (route.request().method() === "GET")
+          return route.fulfill({ json: { jobs: [] } });
+        submission = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            id: submission.id,
+            status: "failed",
+            created: new Date().toISOString(),
+            estimated_micro_usd: 120000,
+          },
+        });
+      }
+    }
     if (path === "/api/state") return route.fulfill({ json: state });
     if (path === "/api/command") {
       run = route.request().postDataJSON();
@@ -229,6 +296,54 @@ try {
     assert.equal(await chip.count(), 0);
     await click("Видео");
     await chip.waitFor();
+    quote = submission = undefined;
+    await field.fill("Вечер");
+    if (demo) await click("Видео с фото · 2");
+    else {
+      await button("Видео с фото · 2").waitFor();
+      await field.press("Control+Enter");
+    }
+    await page.getByText("2. Локация · Крыша").waitFor();
+    assert.equal(
+      await page.getByLabel("Модель видео").locator("option").count(),
+      1,
+    );
+    assert.ok(
+      await page
+        .locator("main")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    assert.equal(quote, undefined);
+    if (!demo) {
+      await click("Рассчитать");
+      await page.getByText("Расчёт недоступен").waitFor();
+    }
+    await click("Рассчитать");
+    const consent = page.getByRole("checkbox", { name: /Подтверждаю платный/ });
+    await consent.waitFor();
+    assert.equal(submission, undefined);
+    assert.ok(await button("Создать видео").isDisabled());
+    assert.match(
+      quote.prompt,
+      /Image 1 — Персонаж · Мира\nImage 2 — Локация · Крыша/,
+    );
+    assert.equal(quote.media.length, 2);
+    assert.notEqual(quote.media[0].url, quote.media[1].url);
+    for (const ref of quote.media) {
+      assert.equal(ref.type, "reference_image");
+      assert.ok(ref.url.startsWith("data:image/jpeg;base64,"));
+    }
+    await consent.check();
+    await click("Создать видео");
+    await button("Вернуться в студию").click();
+    assert.deepEqual(submission.media, quote.media);
+    assert.equal(submission.confirmed_micro_usd, 120000);
+    assert.ok(
+      await page.evaluate(
+        () => !JSON.stringify(localStorage).includes("data:image"),
+      ),
+    );
+    assert.equal(await field.inputValue(), "Вечер");
     await page.setViewportSize({ width: 1280, height: 840 });
     if (demo) {
       const prompt = page.getByLabel("Описание кадра");

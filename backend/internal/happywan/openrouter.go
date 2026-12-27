@@ -3,6 +3,7 @@ package happywan
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 var routerModels = []string{"x-ai/grok-imagine-video-1.5-lite", "x-ai/grok-imagine-video", "alibaba/happywan", "bytedance/seedance-2.6-flash", "bytedance/seedance-2.5"}
 
 type ModelInfo struct {
+	ReferenceLimit   int      `json:"reference_limit"`
 	ID               string   `json:"id"`
 	Name             string   `json:"name"`
 	Provider         string   `json:"provider"`
@@ -30,6 +32,9 @@ type ModelInfo struct {
 	PricingAvailable bool     `json:"pricing_available"`
 }
 type routerModel struct {
+	Inputs []struct {
+		Type string `json:"type"`
+	} `json:"input_modalities"`
 	ID          string            `json:"id"`
 	Name        string            `json:"name"`
 	Durations   []int             `json:"supported_durations"`
@@ -68,6 +73,21 @@ func (c *Client) routerURL(raw string) bool {
 	}
 	return u.Scheme+"://"+u.Host == c.endpoint && strings.HasPrefix(u.Path, "/api/v1/videos/") && !strings.Contains(u.Path, "..")
 }
+
+type routerHTTPError int
+
+func (e routerHTTPError) Error() string { return fmt.Sprintf("OpenRouter HTTP %d", int(e)) }
+func definitiveRouterRejection(err error) bool {
+	var e routerHTTPError
+	if !errors.As(err, &e) {
+		return false
+	}
+	switch int(e) {
+	case 400, 401, 402, 403, 404, 413, 429:
+		return true
+	}
+	return false
+}
 func (c *Client) routerCall(ctx context.Context, method, raw, id string, body []byte, output any) error {
 	if raw != c.endpoint+"/api/v1/videos" && !c.routerURL(raw) {
 		return errors.New("invalid OpenRouter request URL")
@@ -88,7 +108,7 @@ func (c *Client) routerCall(ctx context.Context, method, raw, id string, body []
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("OpenRouter HTTP %d", res.StatusCode)
+		return routerHTTPError(res.StatusCode)
 	}
 	rawBody, e := io.ReadAll(io.LimitReader(res.Body, 4<<20+1))
 	if e != nil || len(rawBody) > 4<<20 {
@@ -112,7 +132,7 @@ func (c *Client) Models(ctx context.Context) ([]ModelInfo, error) {
 		for i := 2; i <= 45; i++ {
 			d = append(d, i)
 		}
-		return []ModelInfo{{Model, "HappyWan (direct)", "happywan", d, []string{"480P", "720P", "1080P"}, []string{"16:9", "9:16", "1:1", "4:3", "3:4", "21:9"}, true, []string{"first_frame", "last_frame", "reference_image"}, true}}, nil
+		return []ModelInfo{{maxReferences, Model, "HappyWan (direct)", "happywan", d, []string{"480P", "720P", "1080P"}, []string{"16:9", "9:16", "1:1", "4:3", "3:4", "21:9"}, true, []string{"first_frame", "last_frame", "reference_image"}, true}}, nil
 	}
 	raw, e := c.routerCatalog(ctx)
 	if e != nil {
@@ -140,7 +160,7 @@ func (c *Client) Models(ctx context.Context) ([]ModelInfo, error) {
 						durations = append(durations, d)
 					}
 				}
-				list = append(list, ModelInfo{m.ID, m.Name, "openrouter", durations, m.Resolutions, m.Ratios, m.Audio != nil && *m.Audio, m.Frames, available})
+				list = append(list, ModelInfo{m.referenceLimit(), m.ID, m.Name, "openrouter", durations, m.Resolutions, m.Ratios, m.Audio != nil && *m.Audio, m.Frames, available})
 			}
 		}
 	}
@@ -186,15 +206,21 @@ func routerPrice(m routerModel, r Request) (int64, error) {
 			return 0, errors.New("image required")
 		}
 	}
-	seen := map[string]bool{}
-	for _, media := range r.Input.Media {
-		if !slices.Contains(m.Frames, media.Type) || seen[media.Type] {
-			return 0, errors.New("unsupported frame")
+	if len(r.Input.Media) > 0 && r.Input.Media[0].Type == "reference_image" {
+		if !validReferences(r.Input.Media, m.referenceLimit()) {
+			return 0, errors.New("unsupported references")
 		}
-		seen[media.Type] = true
-		u, e := url.Parse(media.URL)
-		if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" || u.Fragment != "" {
-			return 0, errors.New("invalid frame URL")
+	} else {
+		seen := map[string]bool{}
+		for _, media := range r.Input.Media {
+			if media.Type == "reference_image" || !slices.Contains(m.Frames, media.Type) || seen[media.Type] {
+				return 0, errors.New("unsupported frame")
+			}
+			seen[media.Type] = true
+			u, e := url.Parse(media.URL)
+			if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Port() != "" || u.Fragment != "" {
+				return 0, errors.New("invalid frame URL")
+			}
 		}
 	}
 	// Restrict to well understood price keys; fail closed for video-token billing,
@@ -296,7 +322,8 @@ type routerReply struct {
 	PollingURL   string   `json:"polling_url"`
 	Unsigned     []string `json:"unsigned_urls"`
 	Usage        struct {
-		Cost *float64 `json:"cost"`
+		Cost   *float64 `json:"cost"`
+		IsBYOK bool     `json:"is_byok"`
 	} `json:"usage"`
 }
 
@@ -328,7 +355,7 @@ func (c *Client) routerResult(r routerReply) (Response, error) {
 	if len(r.Unsigned) > 0 && c.routerURL(r.Unsigned[0]) && c.jobURL(r.Unsigned[0], r.ID, true) {
 		out.Output.VideoURL = r.Unsigned[0]
 	}
-	if r.Usage.Cost != nil && *r.Usage.Cost >= 0 && *r.Usage.Cost < 100000 {
+	if !r.Usage.IsBYOK && r.Usage.Cost != nil && *r.Usage.Cost >= 0 && *r.Usage.Cost < 100000 {
 		out.ActualCost = r.Usage.Cost
 	}
 	return out, nil
@@ -347,18 +374,29 @@ func (c *Client) routerSubmit(ctx context.Context, id string, r Request) (Respon
 		body["size"] = size
 	}
 	if len(r.Input.Media) > 0 {
-		frames := []map[string]any{}
+		key := "frame_images"
+		images := []map[string]any{}
 		for _, m := range r.Input.Media {
-			frames = append(frames, map[string]any{"type": "image_url", "image_url": map[string]string{"url": m.URL}, "frame_type": m.Type})
+			item := map[string]any{"type": "image_url", "image_url": map[string]string{"url": m.URL}}
+			if m.Type == "reference_image" {
+				key = "input_references"
+			} else {
+				item["frame_type"] = m.Type
+			}
+			images = append(images, item)
 		}
-		body["frame_images"] = frames
+		body[key] = images
 	}
 	encoded, e := json.Marshal(body)
 	if e != nil {
 		return Response{}, e
 	}
 	var reply routerReply
-	if e = c.routerCall(ctx, "POST", c.endpoint+"/api/v1/videos", id, encoded, &reply); e != nil {
+	providerID := id
+	if c.scopeVersion != "" {
+		providerID = fmt.Sprintf("ff-byok-%x", sha256.Sum256([]byte(c.scopeVersion+":"+id)))
+	}
+	if e = c.routerCall(ctx, "POST", c.endpoint+"/api/v1/videos", providerID, encoded, &reply); e != nil {
 		return Response{}, e
 	}
 	out, e := c.routerResult(reply)
@@ -412,4 +450,65 @@ func (c *Client) jobURL(raw, id string, content bool) bool {
 		return false
 	}
 	return u.Path == path
+}
+
+// NewAccountOpenRouter uses a random storage version as scope, never a key hash.
+func NewAccountOpenRouter(key, version string, transport http.RoundTripper) (*Client, error) {
+	if version == "" {
+		return nil, errors.New("key version required")
+	}
+	c, e := NewOpenRouter("https://openrouter.ai", key)
+	if e != nil {
+		return nil, e
+	}
+	c.scopeVersion = version
+	if transport != nil {
+		c.api.Transport = transport
+		c.media.Transport = transport
+	}
+	return c, nil
+}
+func (c *Client) scope() string {
+	if c.scopeVersion != "" {
+		return c.scopeVersion
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(c.key)))
+}
+
+type KeyInfo struct {
+	Usage          *float64 `json:"usage,omitempty"`
+	Limit          *float64 `json:"limit"`
+	LimitRemaining *float64 `json:"limit_remaining"`
+}
+
+var ErrInvalidAPIKey = errors.New("invalid OpenRouter API key")
+
+func (c *Client) KeyInfo(ctx context.Context) (KeyInfo, error) {
+	var result struct {
+		Data *KeyInfo `json:"data"`
+	}
+	if !c.router || c.endpoint != "https://openrouter.ai" {
+		return KeyInfo{}, errors.New("invalid key endpoint")
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", c.endpoint+"/api/v1/key", nil)
+	if e != nil {
+		return KeyInfo{}, e
+	}
+	req.Header.Set("Authorization", "Bearer "+c.key)
+	res, e := c.api.Do(req)
+	if e != nil {
+		return KeyInfo{}, errors.New("OpenRouter unavailable")
+	}
+	defer res.Body.Close()
+	if res.StatusCode == 401 || res.StatusCode == 403 {
+		return KeyInfo{}, ErrInvalidAPIKey
+	}
+	if res.StatusCode != 200 {
+		return KeyInfo{}, errors.New("OpenRouter unavailable")
+	}
+	b, e := io.ReadAll(io.LimitReader(res.Body, 1<<20+1))
+	if e != nil || len(b) > 1<<20 || json.Unmarshal(b, &result) != nil || result.Data == nil {
+		return KeyInfo{}, errors.New("invalid key response")
+	}
+	return *result.Data, nil
 }

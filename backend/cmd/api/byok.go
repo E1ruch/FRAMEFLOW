@@ -1,0 +1,425 @@
+package main
+
+import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"frameflow/internal/happywan"
+	"frameflow/internal/studio"
+	"github.com/jackc/pgx/v5"
+)
+
+type keyRepo interface {
+	ProviderKey(context.Context, string) (studio.ProviderKey, error)
+	SaveProviderKey(context.Context, studio.ProviderKey) error
+	DeleteProviderKey(context.Context, string) error
+	ProviderKeyAccounts(context.Context) ([]string, error)
+}
+type keyVault struct{ aead cipher.AEAD }
+
+func newKeyVault(master string) (*keyVault, error) {
+	raw, e := base64.StdEncoding.DecodeString(strings.TrimSpace(master))
+	if e != nil {
+		raw, e = base64.RawStdEncoding.DecodeString(strings.TrimSpace(master))
+	}
+	if e != nil || len(raw) != 32 {
+		return nil, errors.New("invalid master key configuration")
+	}
+	block, e := aes.NewCipher(raw)
+	clear(raw)
+	if e != nil {
+		return nil, e
+	}
+	aead, e := cipher.NewGCM(block)
+	if e != nil {
+		return nil, e
+	}
+	return &keyVault{aead}, nil
+}
+func keyAAD(id, version string) []byte {
+	return []byte("frameflow:openrouter:key:v1:" + id + ":" + version)
+}
+func (v *keyVault) seal(id, version, key string) ([]byte, error) {
+	nonce := make([]byte, v.aead.NonceSize())
+	if _, e := rand.Read(nonce); e != nil {
+		return nil, e
+	}
+	return v.aead.Seal(nonce, nonce, []byte(key), keyAAD(id, version)), nil
+}
+func (v *keyVault) open(k studio.ProviderKey) (string, error) {
+	n := v.aead.NonceSize()
+	if len(k.Ciphertext) < n+v.aead.Overhead() {
+		return "", errors.New("invalid ciphertext")
+	}
+	plain, e := v.aead.Open(nil, k.Ciphertext[:n], k.Ciphertext[n:], keyAAD(k.AccountID, k.Version))
+	if e != nil {
+		return "", errors.New("key vault unavailable")
+	}
+	key := string(plain)
+	clear(plain)
+	return key, nil
+}
+
+type byokManager struct {
+	accounts  *accountsAPI
+	repo      keyRepo
+	vault     *keyVault
+	dir       string
+	limit     int64
+	newClient func(string, string) (*happywan.Client, error)
+	wake      chan string
+}
+
+var accountPath = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+
+func newBYOK(a *accountsAPI, repo keyRepo, dir string, vault *keyVault, limit int64) *byokManager {
+	return &byokManager{accounts: a, repo: repo, dir: dir, vault: vault, limit: limit, wake: make(chan string, 32), newClient: func(key, version string) (*happywan.Client, error) {
+		return happywan.NewAccountOpenRouter(key, version, nil)
+	}}
+}
+func configuredBYOK(a *accountsAPI, db *studio.Store) *byokManager {
+	var vault *keyVault
+	limit, _ := strconv.ParseInt(os.Getenv("FRAMEFLOW_BYOK_DAILY_LIMIT_MICROUSD"), 10, 64)
+	if os.Getenv("FRAMEFLOW_BYOK_ENABLE") == "1" && !a.legacy && limit > 0 {
+		vault, _ = newKeyVault(os.Getenv("FRAMEFLOW_BYOK_MASTER_KEY"))
+	}
+	return newBYOK(a, db, filepath.Join(os.Getenv("DATA_DIR"), "byok"), vault, limit)
+}
+func (m *byokManager) enabled() bool { return m.vault != nil && m.limit > 0 && !m.accounts.legacy }
+func (m *byokManager) flow(id string) *happywan.Workflow {
+	return &happywan.Workflow{Dir: filepath.Join(m.dir, id), DailyLimitMicroUSD: m.limit}
+}
+func (m *byokManager) client(ctx context.Context, id string) (*happywan.Client, error) {
+	if !m.enabled() {
+		return nil, errors.New("key vault disabled")
+	}
+	k, e := m.repo.ProviderKey(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	if k.AccountID != id {
+		return nil, errors.New("invalid key scope")
+	}
+	key, e := m.vault.open(k)
+	if e != nil {
+		return nil, e
+	}
+	return m.newClient(key, k.Version)
+}
+
+// A separate advisory file lock serializes key rotation, deletion, submits
+// and worker polling, including across local processes sharing this journal.
+func (m *byokManager) lock(id string) (func(), error) {
+	if !accountPath.MatchString(id) {
+		return nil, errors.New("invalid account")
+	}
+	dir := m.flow(id).Dir
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return nil, e
+	}
+	info, e := os.Lstat(dir)
+	if e != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return nil, errors.New("private account journal required")
+	}
+	f, e := os.OpenFile(filepath.Join(dir, ".key-lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if e != nil {
+		return nil, e
+	}
+	if e = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+		f.Close()
+		return nil, errors.New("account generation in progress")
+	}
+	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); _ = f.Close() }, nil
+}
+func (m *byokManager) canChange(id string) (bool, error) {
+	jobs, e := m.flow(id).List()
+	if e != nil {
+		return false, e
+	}
+	for _, j := range jobs {
+		if !j.Terminal() || (j.Provider == "openrouter" && j.Status == "succeeded" && j.ActualCost == nil) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+type keyStatus struct {
+	Configured bool              `json:"configured"`
+	Available  bool              `json:"available"`
+	Key        *happywan.KeyInfo `json:"key,omitempty"`
+	Reason     string            `json:"reason,omitempty"`
+}
+
+func (m *byokManager) status(ctx context.Context, id string) (keyStatus, error) {
+	k, e := m.repo.ProviderKey(ctx, id)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return keyStatus{Available: m.enabled()}, nil
+	}
+	if e != nil {
+		return keyStatus{}, e
+	}
+	result := keyStatus{Configured: true, Available: m.enabled()}
+	if !m.enabled() {
+		result.Reason = "Подключение ключей пока отключено"
+		return result, nil
+	}
+	if k.AccountID != id {
+		return keyStatus{}, errors.New("key scope mismatch")
+	}
+	key, e := m.vault.open(k)
+	if e != nil {
+		result.Available = false
+		result.Reason = "Хранилище ключей недоступно"
+		return result, nil
+	}
+	c, e := m.newClient(key, k.Version)
+	if e != nil {
+		result.Available = false
+		result.Reason = "Ключ недоступен"
+		return result, nil
+	}
+	info, e := c.KeyInfo(ctx)
+	if e != nil {
+		result.Reason = "Не удалось проверить ключ"
+		if errors.Is(e, happywan.ErrInvalidAPIKey) {
+			result.Reason = "Ключ больше не действителен"
+		}
+		return result, nil
+	}
+	result.Key = &info
+	return result, nil
+}
+func validAPIKey(key string) bool {
+	if len(key) < 16 || len(key) > 512 {
+		return false
+	}
+	for _, c := range key {
+		if c < 33 || c > 126 {
+			return false
+		}
+	}
+	return true
+}
+func (m *byokManager) settings(out http.ResponseWriter, r *http.Request) {
+	out.Header().Set("Cache-Control", "private, no-store")
+	out.Header().Set("X-Content-Type-Options", "nosniff")
+	if !m.accounts.valid(r, false) {
+		accountError(out, 403, "Недопустимый источник запроса")
+		return
+	}
+	user, _, ok := m.accounts.require(out, r)
+	if !ok {
+		return
+	}
+	if !accountPath.MatchString(user.ID) {
+		accountError(out, 403, "Недопустимый аккаунт")
+		return
+	}
+	if r.Method == "GET" {
+		st, e := m.status(r.Context(), user.ID)
+		if e != nil {
+			accountError(out, 503, "Настройки недоступны")
+			return
+		}
+		if !m.enabled() && st.Reason == "" {
+			st.Reason = "Подключение ключей пока отключено"
+		}
+		accountJSON(out, 200, st)
+		return
+	}
+	if r.Method != "POST" && r.Method != "DELETE" {
+		accountError(out, 405, "Метод недоступен")
+		return
+	}
+	if !m.enabled() {
+		accountError(out, 503, "Подключение ключей пока отключено")
+		return
+	}
+	unlock, e := m.lock(user.ID)
+	if e != nil {
+		accountError(out, 409, "Дождитесь завершения операции")
+		return
+	}
+	defer unlock()
+	allowed, e := m.canChange(user.ID)
+	if e != nil {
+		accountError(out, 503, "Не удалось проверить задачи")
+		return
+	}
+	if !allowed {
+		accountError(out, 409, "Ключ нельзя менять до завершения или сверки задач")
+		return
+	}
+	if r.Method == "DELETE" {
+		if e = m.repo.DeleteProviderKey(r.Context(), user.ID); e != nil {
+			accountError(out, 503, "Не удалось удалить ключ")
+			return
+		}
+		accountJSON(out, 200, keyStatus{Available: true})
+		return
+	}
+	var body struct {
+		Key string `json:"api_key"`
+	}
+	if !accountDecode(out, r, &body) || !validAPIKey(body.Key) {
+		accountError(out, 400, "Введите корректный ключ OpenRouter")
+		return
+	}
+	version := rand.Text()
+	c, e := m.newClient(body.Key, version)
+	if e != nil {
+		accountError(out, 400, "Некорректный ключ")
+		return
+	}
+	info, e := c.KeyInfo(r.Context())
+	if errors.Is(e, happywan.ErrInvalidAPIKey) {
+		accountError(out, 400, "OpenRouter отклонил ключ")
+		return
+	}
+	if e != nil {
+		accountError(out, 503, "Не удалось проверить ключ в OpenRouter")
+		return
+	}
+	ciphertext, e := m.vault.seal(user.ID, version, body.Key)
+	if e != nil {
+		accountError(out, 503, "Хранилище ключей недоступно")
+		return
+	}
+	if e = m.repo.SaveProviderKey(r.Context(), studio.ProviderKey{AccountID: user.ID, Version: version, Ciphertext: ciphertext}); e != nil {
+		accountError(out, 503, "Не удалось сохранить ключ")
+		return
+	}
+	accountJSON(out, 200, keyStatus{Configured: true, Available: true, Key: &info})
+}
+func (m *byokManager) video(out http.ResponseWriter, r *http.Request) {
+	out.Header().Set("Cache-Control", "private, no-store")
+	out.Header().Set("X-Content-Type-Options", "nosniff")
+	if !m.accounts.valid(r, false) {
+		accountError(out, 403, "Недопустимый источник запроса")
+		return
+	}
+	user, _, ok := m.accounts.require(out, r)
+	if !ok {
+		return
+	}
+	if !accountPath.MatchString(user.ID) {
+		accountError(out, 403, "Недопустимый аккаунт")
+		return
+	}
+	// A paid submit is serialized with key mutations and worker operations.
+	if r.Method == "POST" && r.URL.Path == "/api/video/jobs" {
+		unlock, e := m.lock(user.ID)
+		if e != nil {
+			accountError(out, 409, "Дождитесь завершения операции")
+			return
+		}
+		defer unlock()
+	}
+	flow := m.flow(user.ID)
+	if m.enabled() {
+		client, e := m.client(r.Context(), user.ID)
+		if e == nil {
+			flow.Client = client
+		} else if !errors.Is(e, pgx.ErrNoRows) && r.Method == "POST" {
+			accountError(out, 503, "Ключ недоступен")
+			return
+		}
+	}
+	// No owner/shared provider key can substitute for the account's own key.
+	// Verify the exact account session again at the generation boundary.
+	handler, e := happywan.NewAccountVideo(flow, func(q *http.Request) bool {
+		if !m.accounts.valid(q, false) {
+			return false
+		}
+		actual, _, e := m.accounts.identity(q)
+		return e == nil && actual.ID == user.ID
+	})
+	if e != nil {
+		accountError(out, 503, "Видео недоступно")
+		return
+	}
+	handler.ServeHTTP(out, r)
+	if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/poll") {
+		select {
+		case m.wake <- user.ID:
+		default:
+		}
+	}
+}
+func (m *byokManager) poll(ctx context.Context, id string, manual bool) {
+	if !accountPath.MatchString(id) {
+		return
+	}
+	unlock, e := m.lock(id)
+	if e != nil {
+		return
+	}
+	defer unlock()
+	flow := m.flow(id)
+	jobs, e := flow.List()
+	if e != nil {
+		return
+	}
+	active := false
+	for _, j := range jobs {
+		if !j.Terminal() && j.TaskID != "" {
+			active = true
+			break
+		}
+	}
+	if !active {
+		return
+	}
+	client, e := m.client(ctx, id)
+	if e != nil {
+		return
+	}
+	flow.Client = client
+	handler, e := happywan.NewAccountVideo(flow, func(*http.Request) bool { return false })
+	if e == nil {
+		handler.PollKnown(ctx, manual)
+	}
+}
+func (m *byokManager) scan(ctx context.Context) {
+	ids, e := m.repo.ProviderKeyAccounts(ctx)
+	if e != nil {
+		return
+	}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			return
+		}
+		m.poll(ctx, id, false)
+	}
+}
+func (m *byokManager) Run(ctx context.Context) {
+	if !m.enabled() {
+		return
+	}
+	m.scan(ctx)
+	ticker := time.NewTicker(happywan.PollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case id := <-m.wake:
+			m.poll(ctx, id, true)
+		case <-ticker.C:
+			m.scan(ctx)
+		}
+	}
+}

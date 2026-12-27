@@ -144,7 +144,11 @@ type webError struct {
 
 func fail(w http.ResponseWriter, status int, msg string) { writeJSON(w, status, webError{Error: msg}) }
 func decode(w http.ResponseWriter, r *http.Request, value any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
+	limit := int64(128 << 10)
+	if r.Method == "POST" && (r.URL.Path == webPrefix+"/quote" || r.URL.Path == webPrefix+"/jobs" || r.URL.Path == "/api/video/quote" || r.URL.Path == "/api/video/jobs") {
+		limit = maxReferenceBytes + (128 << 10)
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if d.Decode(value) != nil {
@@ -342,6 +346,10 @@ func (w *Web) submit(out http.ResponseWriter, r *http.Request) {
 		msg := "Не удалось начать генерацию: проверьте лимит или незавершённую задачу"
 		if j.ID != "" {
 			v := expose(j)
+			if j.Status == "failed" {
+				writeJSON(out, 400, webError{"Запрос отклонён провайдером до запуска.", &v})
+				return
+			}
 			writeJSON(out, 409, webError{"Статус отправки не подтверждён. Не запускайте повторно.", &v})
 			return
 		}

@@ -239,8 +239,8 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 		if existing.RequestHash != hash || existing.Endpoint != w.Client.endpoint {
 			return Job{}, errors.New("job ID already used for a different request")
 		}
-		if w.Client.router && existing.TaskID == "" && !existing.Terminal() && existing.Scope == fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key))) && w.clock().Sub(existing.Created) >= 0 && w.clock().Sub(existing.Created) < 24*time.Hour && existing.EstimatedMicroUSD == confirmedMicroUSD {
-			return w.send(ctx, existing, r)
+		if w.Client.router && existing.TaskID == "" && !existing.Terminal() && existing.Scope == w.Client.scope() && w.clock().Sub(existing.Created) >= 0 && w.clock().Sub(existing.Created) < 24*time.Hour && existing.EstimatedMicroUSD == confirmedMicroUSD {
+			return w.send(ctx, existing, r, false)
 		}
 		return existing, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -280,14 +280,14 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 	}
 	j := Job{ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now, Provider: w.Client.provider(), Model: r.Model}
 	if w.Client.router {
-		j.Scope = fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key)))
+		j.Scope = w.Client.scope()
 	}
 	if err = w.save(j); err != nil {
 		return Job{}, err
 	}
-	return w.send(ctx, j, r)
+	return w.send(ctx, j, r, true)
 }
-func (w *Workflow) send(ctx context.Context, j Job, r Request) (Job, error) {
+func (w *Workflow) send(ctx context.Context, j Job, r Request, initial bool) (Job, error) {
 	var reply Response
 	var err error
 	if w.Client.router {
@@ -296,6 +296,16 @@ func (w *Workflow) send(ctx context.Context, j Job, r Request) (Job, error) {
 		reply, err = w.Client.Submit(ctx, r)
 	}
 	if err != nil {
+		if w.Client.router && initial && definitiveRouterRejection(err) {
+			j.Status = "failed"
+			zero := 0.0
+			j.ActualCost = &zero
+			j.LastError = "Запрос отклонён провайдером до запуска."
+			if e := w.save(j); e != nil {
+				return j, e
+			}
+			return j, err
+		}
 		j.Status = "unknown"
 		j.LastError = "Отправка не подтверждена. Проверьте кабинет; не запускайте повторно."
 		j.RequestID = reply.RequestID
@@ -350,7 +360,7 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 	}
 	var reply Response
 	if w.Client.router {
-		if j.Scope != fmt.Sprintf("%x", sha256.Sum256([]byte(w.Client.key))) {
+		if j.Scope != w.Client.scope() {
 			return j, errors.New("key scope changed")
 		}
 		reply, err = w.Client.routerPoll(ctx, j)
@@ -399,6 +409,9 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 		}
 		j.Output = j.ID + ".mp4"
 		j.Status = "succeeded"
+		if w.Client.router && j.ActualCost == nil {
+			j.LastError = "Видео сохранено, но итоговый расход не подтверждён. Нужна сверка."
+		}
 	default:
 		return j, errors.New("unrecognized provider status")
 	}

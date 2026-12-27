@@ -1,3 +1,4 @@
+import { OpenRouterSettings } from "./OpenRouterSettings";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Button, Card, Input, Select } from "../ui";
@@ -30,14 +31,16 @@ export function Wallet() {
 }
 export function Login() {
   const {
-    data, session, legacy, logout,
+    data, session, legacy, logout, unauthorized,
     commands: { busy, send },
   } = useWorkspace();
   const [leaving,setLeaving]=useState(false);
+  const [settings,setSettings]=useState(false);
   const [logoutError,setLogoutError]=useState("");
   if(!legacy)return <>
     <div><h2>{session.user?.username}</h2><p>{session.user?.email}</p></div>
-    <a href="/admin">Подключение генерации <ArrowUpRight size={16}/></a>
+    <Button variant="secondary" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}>Настройки</Button>
+    {settings&&session.user&&<OpenRouterSettings id={session.user.id} unauthorized={unauthorized}/>}
     {logoutError&&<p role="alert">{logoutError}</p>}
     <Button variant="secondary" disabled={leaving} onClick={async()=>{
       if(leaving)return;
