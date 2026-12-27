@@ -123,6 +123,9 @@ try {
   assert.equal(await camera.evaluate(el=>document.activeElement===el),true);
   await camera.press("ArrowDown");
   popup=await checkMenu(camera,"Движение камеры",width);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await popup.getByRole("menuitem",{name:"Отъезд",exact:true}).evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await popup.waitFor({state:"detached"});
   assert.match(await prompt.inputValue(),/Сцена\nКамера медленно приближается/);
@@ -144,6 +147,11 @@ try {
   await popup.getByRole("menuitemradio",{checked:false}).click();
   await popup.waitFor({state:"detached"});
   assert.notEqual(await model.innerText(),oldModel);
+  await model.click();
+  popup=await checkMenu(model,"Модель",width);
+  await page.keyboard.press("Shift+Tab");
+  await popup.waitFor({state:"detached"});
+  assert.equal(await format.evaluate(el=>document.activeElement===el),true);
   await model.click();
   popup=await checkMenu(model,"Модель",width);
   await prompt.click({position:{x:4,y:4}});
