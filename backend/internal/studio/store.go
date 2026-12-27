@@ -60,6 +60,7 @@ type State struct {
 	Revision            int
 }
 type Command struct {
+	Count                      int `json:"Count,omitempty"`
 	Action, Parent, Name, Take string
 	Input                      Input
 }
@@ -170,27 +171,41 @@ func (s *State) apply(c Command, delay time.Duration) (string, error) {
 		}
 		for _, m := range Models {
 			if m.ID == v.Model {
-				if s.Available < m.Price {
+				count := c.Count
+				if count == 0 {
+					count = 1
+				}
+				if count < 1 || count > 4 || (count > 1 && m.Kind != "image") {
+					return "", errors.New("Проверьте количество картинок")
+				}
+				if s.Available < m.Price*count {
 					return "", errors.New("Недостаточно тестовых токенов")
 				}
 				_, ratio := ImageRatios[v.Format]
 				if v.Format != "wide" && v.Format != "tall" && !(m.Kind == "image" && ratio) {
-					return "", errors.New("Неверный формат")
+					if m.Kind == "image" {
+						return "", errors.New("Выберите пропорции картинки в меню «Формат»")
+					}
+					return "", errors.New("Выберите горизонтальный или вертикальный формат в редакторе кадра")
 				}
-				n := len(h.Takes)%8 + 1
-				if len(v.Refs) > 0 {
-					n = v.Refs[0]
+				first := len(h.Takes)
+				due := time.Now().Add(delay).UnixMilli()
+				for i := 0; i < count; i++ {
+					n := len(h.Takes)%8 + 1
+					if len(v.Refs) > 0 {
+						n = (v.Refs[0]-1+i)%8 + 1
+					}
+					f := fmt.Sprintf("%d-%s.mp4", n, v.Format)
+					if m.Kind == "image" {
+						f = fmt.Sprintf("%d.jpg", n)
+					} else if m.Kind == "voice" {
+						f = "voice.mp3"
+					}
+					t := Take{id(), f, v, m.Price, due, false}
+					s.post("Резерв", t.ID, -m.Price, m.Price)
+					h.Takes = append(h.Takes, t)
 				}
-				f := fmt.Sprintf("%d-%s.mp4", n, v.Format)
-				if m.Kind == "image" {
-					f = fmt.Sprintf("%d.jpg", n)
-				} else if m.Kind == "voice" {
-					f = "voice.mp3"
-				}
-				t := Take{id(), f, v, m.Price, time.Now().Add(delay).UnixMilli(), false}
-				s.post("Резерв", t.ID, -m.Price, m.Price)
-				h.Takes = append(h.Takes, t)
-				return t.ID, nil
+				return h.Takes[first].ID, nil
 			}
 		}
 	}

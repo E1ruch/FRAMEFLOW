@@ -47,7 +47,9 @@ CREATE TABLE IF NOT EXISTS studio.jobs (
     PRIMARY KEY (profile,id), UNIQUE (profile,shot_id,position), UNIQUE (profile,shot_id,id),
     FOREIGN KEY (profile,shot_id) REFERENCES studio.shots ON DELETE CASCADE
 );
-CREATE UNIQUE INDEX IF NOT EXISTS active_shot ON studio.jobs(profile,shot_id) WHERE status='queued';
+ALTER TABLE studio.jobs ADD COLUMN IF NOT EXISTS batch_slot smallint NOT NULL DEFAULT 0 CHECK(batch_slot BETWEEN 0 AND 3);
+CREATE UNIQUE INDEX IF NOT EXISTS active_shot_slot ON studio.jobs(profile,shot_id,batch_slot) WHERE status='queued';
+DROP INDEX IF EXISTS studio.active_shot;
 CREATE INDEX IF NOT EXISTS jobs_to_publish ON studio.jobs(profile,publish_after) WHERE status='queued';
 CREATE TABLE IF NOT EXISTS studio.job_inputs (
     profile text NOT NULL,

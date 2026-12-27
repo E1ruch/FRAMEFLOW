@@ -327,3 +327,6 @@
 .choice [data-glass-host] > span {
   white-space: nowrap;
 }
+.options strong:not(:first-child) {
+  margin-top: 16px;
+}

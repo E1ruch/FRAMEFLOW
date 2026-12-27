@@ -13,6 +13,10 @@ import styles from "./images.module.css";
 
 const presets = ["Кино", "Аниме", "Акварель", "Реализм"];
 
+const quantities = [1, 2, 3, 4].map((n) => ({
+  value: String(n),
+  label: "×" + n,
+}));
 const ratios = ["1:1", "3:4", "4:3", "16:9", "9:16"];
 function FormatPicker() {
   const { draft, updateDraft } = useEditor();
@@ -44,7 +48,7 @@ function FormatPicker() {
         onClick={() => setExpanded(!expanded)}
       >
         <i style={{ aspectRatio: value.replace(":", "/") }} />
-        {value} · ×1
+        {value} · ×{draft.count ?? 1}
       </button>
       {expanded && (
         <div className={styles.options}>
@@ -57,6 +61,16 @@ function FormatPicker() {
             value={value}
             onValueChange={(Format) => updateDraft({ Format })}
             options={ratios.map((label) => ({ value: label, label }))}
+          />
+          <strong>Сколько картинок</strong>
+          <GlassTabs
+            aria-label="Количество картинок"
+            size="sm"
+            className="w-full [&_button]:flex-1 [&_button]:px-0! bg-black/40"
+            highlightClassName="bg-[#384827] border border-(--accent)"
+            value={String(draft.count ?? 1)}
+            onValueChange={(value) => updateDraft({ count: Number(value) })}
+            options={quantities}
           />
         </div>
       )}
@@ -78,19 +92,26 @@ export function ImageStudio() {
     },
     storageKey,
     data: { Models, State },
-    commands: { busy, send, error },
+    commands: { busy, sending, send, error },
   } = useWorkspace();
   const { model, draft, updateDraft } = useEditor();
   const models = Models.filter((m) => m.Kind === "image");
   const isImage = (id: string) => models.some((m) => m.ID === id);
   const results =
-    shot?.Takes.filter(
-      (t) => isImage(t.Input.Model) && !t.Due && !t.Failed,
-    ).reverse() ?? [];
+    shot?.Takes.filter((t) => isImage(t.Input.Model) && !t.Failed).reverse() ??
+    [];
+  const submitting =
+    sending?.Action === "run" &&
+    sending.Parent === shot?.ID &&
+    isImage(sending.Input.Model) &&
+    !pending
+      ? (sending.Count ?? 1)
+      : 0;
   const failed = latest?.Failed && isImage(latest.Input.Model);
-  const { style, ...input } = draft;
+  const { style, count = 1, ...input } = draft;
   const prompt = style ? draft.Prompt + " · " + style : draft.Prompt;
-  const insufficient = State.Available < model.Price;
+  const price = model.Price * count;
+  const insufficient = State.Available < price;
   const disabled =
     pending ||
     busy ||
@@ -100,6 +121,7 @@ export function ImageStudio() {
     if (!project) return open("imageProject");
     void send({
       Action: "run",
+      Count: count,
       Parent: shot.ID,
       Input: {
         ...input,
@@ -142,18 +164,16 @@ export function ImageStudio() {
           aria-label="Результат"
           aria-live="polite"
         >
-          {pending && (
+          {pending && !isImage(latest!.Input.Model) && (
             <div className={styles.wait}>
-              <Spinner />{" "}
-              {isImage(latest!.Input.Model)
-                ? "Создаём изображение…"
-                : "Ждём завершения генерации кадра…"}
+              <Spinner /> Ждём завершения генерации кадра…
             </div>
           )}
-          {results.length ? (
+          {results.length || submitting ? (
             <Gallery
               key={shot.ID}
               takes={results}
+              submitting={submitting}
               storage={storageKey + ":gallery:" + shot.ID}
             />
           ) : (
@@ -257,7 +277,7 @@ export function ImageStudio() {
                         : "Создать"}
                 {project && (
                   <span className={styles.price}>
-                    {model.Price}
+                    {price}
                     <Sparkle fill="currentColor" aria-hidden="true" />
                     <span className="sr-only"> токенов</span>
                   </span>

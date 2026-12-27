@@ -84,3 +84,35 @@ func TestRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestImageBatch(t *testing.T) {
+	db, p := demo(t, 24)
+	cmd := runCommand(p.Episodes[0].Shots[0].ID)
+	cmd.Input.Model = "light"
+	for _, n := range []int{-1, 5, 10000} {
+		cmd.Count = n
+		if _, _, err := db.Do("1", "bad-count", cmd); err == nil {
+			t.Fatal("invalid batch", n)
+		}
+	}
+	cmd.Count = 4
+	for range 2 {
+		s, id, err := db.Do("1", "four-images", cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		takes := s.shot(cmd.Parent).Takes
+		if len(takes) != 4 || s.Reserved != 24 || s.Available != 0 || takes[0].ID != id {
+			t.Fatal(takes, s.Available, s.Reserved)
+		}
+	}
+	db, p = demo(t, 23)
+	cmd.Parent = p.Episodes[0].Shots[0].ID
+	if _, _, err := db.Do("1", "too-expensive", cmd); err == nil {
+		t.Fatal("accepted partial balance")
+	}
+	s, _, err := db.Do("1", "", nil)
+	if err != nil || s.Available != 23 || s.Reserved != 0 || len(s.shot(cmd.Parent).Takes) != 0 {
+		t.Fatal(s, err)
+	}
+}

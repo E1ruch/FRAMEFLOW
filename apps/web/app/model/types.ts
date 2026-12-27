@@ -35,5 +35,5 @@ export type Command =
   | { Action: "login"; Email: string; Code: string }
   | { Action: "project" | "episode"; Name: string; Parent: string }
   | { Action: "shot"; Parent: string }
-  | { Action: "run"; Parent: string; Input: Input }
+  | { Action: "run"; Count?: number; Parent: string; Input: Input }
   | { Action: "select"; Parent: string; Take: string };

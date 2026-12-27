@@ -32,18 +32,18 @@ func (b *changes) episode(project string, e Episode, i int) {
 func (b *changes) shot(ep string, h Shot, i int) {
 	b.Queue("INSERT INTO studio.shots(profile,episode_id,id,position) VALUES($1,$2,$3,$4)", b.profile, ep, h.ID, i)
 	for j, t := range h.Takes {
-		b.job(h.ID, t, j, t.ID == h.Selected)
+		b.job(h.ID, t, j, t.ID == h.Selected, 0)
 	}
 }
-func (b *changes) job(shot string, t Take, i int, selected bool) {
+func (b *changes) job(shot string, t Take, i int, selected bool, slot int) {
 	status := "queued"
 	if t.Failed {
 		status = "failed"
 	} else if t.Due == 0 {
 		status = "succeeded"
 	}
-	b.Queue(`INSERT INTO studio.jobs(profile,shot_id,id,position,model,prompt,format,sample_file,cost,status,due_ms)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, b.profile, shot, t.ID, i, t.Input.Model, t.Input.Prompt, t.Input.Format, t.File, t.Cost, status, t.Due)
+	b.Queue(`INSERT INTO studio.jobs(profile,shot_id,id,position,model,prompt,format,sample_file,cost,status,due_ms,batch_slot)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, b.profile, shot, t.ID, i, t.Input.Model, t.Input.Prompt, t.Input.Format, t.File, t.Cost, status, t.Due, slot)
 	for j, n := range t.Input.Refs {
 		b.Queue("INSERT INTO studio.job_inputs(profile,job_id,position,sample_id) VALUES($1,$2,$3,$4)", b.profile, t.ID, j, n)
 	}
@@ -218,9 +218,12 @@ func (db *Store) postgres(user, key string, cmd *Command) (*State, string, error
 			b.Queue("UPDATE studio.takes SET selected=true WHERE profile=$1 AND job_id=$2", profile, result)
 		case "run":
 			h := s.shot(cmd.Parent)
-			i := len(h.Takes) - 1
-			b.job(h.ID, h.Takes[i], i, false)
-			b.entry(s.Ledger[len(s.Ledger)-1])
+			count := max(1, cmd.Count)
+			for slot := 0; slot < count; slot++ {
+				i := len(h.Takes) - count + slot
+				b.job(h.ID, h.Takes[i], i, false, slot)
+				b.entry(s.Ledger[len(s.Ledger)-count+slot])
+			}
 			b.Queue("UPDATE studio.wallets SET available=$2,reserved=$3 WHERE profile=$1", profile, s.Available, s.Reserved)
 		}
 		b.receipt(key, s.Keys[key])

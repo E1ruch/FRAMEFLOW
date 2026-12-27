@@ -138,7 +138,17 @@ try {
     .getByRole("button", { name: "Картинка", current: "page" })
     .waitFor();
   await capture("image");
+  await page.getByRole("button", { name: /Создать 12/ }).waitFor();
   await click("Формат 1:1");
+  const quantities = page.getByRole("radiogroup", {
+    name: "Количество картинок",
+  });
+  for (const n of [2, 3, 4]) {
+    await quantities.getByRole("radio", { name: "×" + n }).click();
+    await page
+      .getByRole("button", { name: new RegExp("Создать " + 12 * n) })
+      .waitFor();
+  }
   await page.getByRole("radio", { name: "3:4" }).click();
   await page.keyboard.press("Escape");
   await click("Библиотека материалов");
@@ -171,7 +181,21 @@ try {
     .waitFor();
   assert.equal(await imagePrompt.inputValue(), "Ночной\nпарк");
   const request = page.waitForRequest("**/api/command");
-  await page.getByRole("button", { name: /Повторить 6/ }).click();
+  const release = Promise.withResolvers();
+  await page.route(
+    "**/api/command",
+    async (route) => {
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: /Повторить 24/ }).click();
+  const waiting = page.locator('article[aria-busy="true"]');
+  assert.equal(await waiting.count(), 4);
+  await fit(320);
+  await fit(1280);
+  release.resolve();
   const input = (await request).postDataJSON().Input;
   assert.equal(input.Model, "light");
   assert.equal(input.Prompt, "Ночной\nпарк · Аниме");
@@ -184,8 +208,10 @@ try {
         return img.naturalWidth * 4 === img.naturalHeight * 3;
       }),
   );
+  await page.getByRole("button", { name: "Открыть изображение 4" }).waitFor();
+  await waiting.first().waitFor({ state: "detached" });
   const jpg = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Скачать JPG" }).click();
+  await page.getByRole("link", { name: "Скачать JPG", exact: true }).click();
   const imageFile = await jpg;
   assert.equal(await imageFile.failure(), null);
   assert.match(imageFile.suggestedFilename(), /\.jpg$/i);
@@ -207,23 +233,23 @@ try {
   await viewer.getByRole("button", { name: "Вернуть оригинал" }).waitFor();
   await page.keyboard.press("Escape");
   await viewer.waitFor({ state: "hidden" });
-  await click("Изменить");
+  await card.getByRole("button", { name: "Изменить" }).click();
   assert.equal(await imagePrompt.inputValue(), input.Prompt);
-  await click("Открыть изображение 1");
+  await click("Открыть изображение 4");
   await viewer.waitFor();
   await fit(320);
   await viewer.getByRole("button", { name: "Улучшить" }).click();
   await viewer.getByRole("button", { name: "Вернуть оригинал" }).waitFor();
   const enhancedDownload = page.waitForEvent("download");
-  await viewer.getByRole("link", { name: "Скачать JPG" }).click();
+  await viewer.getByRole("link", { name: "Скачать JPG", exact: true }).click();
   assert.equal(await (await enhancedDownload).failure(), null);
   await viewer.getByRole("button", { name: "Изменить" }).click();
   await viewer.waitFor({ state: "hidden" });
   assert.equal(await imagePrompt.inputValue(), input.Prompt);
-  await click("Удалить");
+  await card.getByRole("button", { name: "Удалить" }).click();
   await click("Удалить из галереи");
   await click("Вернуть удалённое");
-  await click("Открыть изображение 1");
+  await click("Открыть изображение 4");
   await page.keyboard.press("Escape");
   await viewer.waitFor({ state: "hidden" });
   await fit(1280);

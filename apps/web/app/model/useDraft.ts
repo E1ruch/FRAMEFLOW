@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type Input, type Take, type Shot, type ResponseData } from "./types";
 import type { Mode } from "./catalog";
 
-type Draft = Input & { style?: string };
+type Draft = Input & { style?: string; count?: number };
 
 export function useDraft(
   storageKey: string,

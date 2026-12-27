@@ -156,9 +156,11 @@ function Actions({
 
 export function Gallery({
   takes,
+  submitting,
   storage,
 }: {
   takes: Take[];
+  submitting: number;
   storage: string;
 }) {
   const [hidden, setHidden] = useState<string[]>(() =>
@@ -171,6 +173,13 @@ export function Gallery({
   const [id, select] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const visible = takes.filter((t) => !hidden.includes(t.ID));
+  const grid = useRef<HTMLDivElement>(null);
+  const newest = visible[0]?.ID;
+  useEffect(() => {
+    if (grid.current) grid.current.scrollTop = 0;
+  }, [submitting, newest]);
+  const cards = [...Array<Take | null>(submitting).fill(null), ...visible];
+  const firstReady = visible.find((t) => !t.Due);
   const current = visible.find((t) => t.ID === id);
   function save(ids: string[]) {
     localStorage.setItem(storage, JSON.stringify(ids));
@@ -182,79 +191,95 @@ export function Gallery({
     select("");
   }
   return (
-    <div className={css.gallery}>
-      {visible.map((take, i) => (
-        <article key={take.ID} className={css.card}>
-          <button
-            className={css.open}
-            aria-label={"Открыть изображение " + (visible.length - i)}
-            onClick={() => {
-              select(take.ID);
-              dialog.current?.showModal();
-            }}
+    <div className={css.gallery} ref={grid}>
+      {cards.map((take, i) =>
+        !take || take.Due ? (
+          <article
+            className={css.loading}
+            key={take?.ID ?? "sending-" + i}
+            aria-busy="true"
+            aria-label={"Создаём изображение " + (cards.length - i)}
           >
-            <img
-              src={file(take)}
-              alt={i === 0 ? "Изображение кадра" : take.Input.Prompt}
-            />
-          </button>
-          <div className={css.bar}>
-            <span>Создано</span>
-            <div className={css.tool} data-tip="Скачать">
-              <GlassButton asChild material="tinted" className={css.icon}>
-                <a
-                  href={file(take) + "?download"}
-                  download
-                  aria-label={
-                    i === 0
-                      ? "Скачать JPG"
-                      : "Скачать JPG " + (visible.length - i)
-                  }
+            <div className={css.orb} aria-hidden="true">
+              <WandSparkles />
+            </div>
+            <span>Создаём…</span>
+          </article>
+        ) : (
+          <article key={take.ID} className={css.card}>
+            <button
+              className={css.open}
+              aria-label={"Открыть изображение " + (cards.length - i)}
+              onClick={() => {
+                select(take.ID);
+                dialog.current?.showModal();
+              }}
+            >
+              <img
+                src={file(take)}
+                alt={
+                  take === firstReady ? "Изображение кадра" : take.Input.Prompt
+                }
+              />
+            </button>
+            <div className={css.bar}>
+              <span>Создано</span>
+              <div className={css.tool} data-tip="Скачать">
+                <GlassButton asChild material="tinted" className={css.icon}>
+                  <a
+                    href={file(take) + "?download"}
+                    download
+                    aria-label={
+                      take === firstReady
+                        ? "Скачать JPG"
+                        : "Скачать JPG " + (cards.length - i)
+                    }
+                  >
+                    <Download />
+                  </a>
+                </GlassButton>
+              </div>
+              <div className={css.tool} data-tip="Улучшить">
+                <GlassButton
+                  material="tinted"
+                  className={css.icon}
+                  aria-label="Улучшить"
+                  onClick={() => {
+                    setAutoEnhance(true);
+                    select(take.ID);
+                    dialog.current?.showModal();
+                  }}
                 >
-                  <Download />
-                </a>
-              </GlassButton>
+                  <WandSparkles />
+                </GlassButton>
+              </div>
+              <div className={css.tool} data-tip="Изменить">
+                <GlassButton
+                  material="tinted"
+                  className={css.icon}
+                  aria-label="Изменить"
+                  onClick={() => editTakeInput(take, updateDraft)}
+                >
+                  <Pencil />
+                </GlassButton>
+              </div>
+              <div className={css.tool} data-tip="Удалить">
+                <GlassButton
+                  material="tinted"
+                  className={css.icon}
+                  aria-label="Удалить"
+                  onClick={() => {
+                    setRemoving(take.ID);
+                    confirmation.current?.showModal();
+                  }}
+                >
+                  <Trash2 />
+                </GlassButton>
+              </div>
             </div>
-            <div className={css.tool} data-tip="Улучшить">
-              <GlassButton
-                material="tinted"
-                className={css.icon}
-                aria-label="Улучшить"
-                onClick={() => {
-                  setAutoEnhance(true);
-                  select(take.ID);
-                  dialog.current?.showModal();
-                }}
-              >
-                <WandSparkles />
-              </GlassButton>
-            </div>
-            <div className={css.tool} data-tip="Изменить">
-              <GlassButton
-                material="tinted"
-                className={css.icon}
-                aria-label="Изменить"
-                onClick={() => editTakeInput(take, updateDraft)}
-              >
-                <Pencil />
-              </GlassButton>
-            </div>
-            <div className={css.tool} data-tip="Удалить">
-              <GlassButton
-                material="tinted"
-                className={css.icon}
-                aria-label="Удалить"
-                onClick={() => {
-                  setRemoving(take.ID);
-                  confirmation.current?.showModal();
-                }}
-              >
-                <Trash2 />
-              </GlassButton>
-            </div>
-          </div>
-        </article>
-      ))}
+          </article>
+        ),
+      )}
       <dialog
         ref={confirmation}
         className={css.question}

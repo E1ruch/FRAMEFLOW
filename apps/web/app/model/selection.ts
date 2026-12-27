@@ -21,7 +21,7 @@ export function resolveSelection(
     ];
   const shotNumber = episode?.Shots.indexOf(shot) + 1,
     latest = shot?.Takes.at(-1),
-    pending = !!latest?.Due;
+    pending = !!shot?.Takes.some((t) => t.Due);
   const take =
     shot?.Takes.find((x) => x.ID === viewedId && !x.Due && !x.Failed) ||
     (shot && selectedTake(shot));

@@ -5,14 +5,15 @@ import { api, studioKey } from "./api";
 
 export function useCommand(storageKey: string, onSuccess: () => void) {
   const cache = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<Command | null>(null);
+  const busy = sending !== null;
   const [error, setError] = useState("");
   async function send(
     command: Command,
     done?: (id: string, result: ResponseData) => void,
   ) {
     if (busy) return;
-    setBusy(true);
+    setSending(command);
     setError("");
     const { Action } = command;
     const store =
@@ -41,8 +42,8 @@ export function useCommand(storageKey: string, onSuccess: () => void) {
             : "Ошибка связи",
       );
     } finally {
-      setBusy(false);
+      setSending(null);
     }
   }
-  return { busy, error, send, clearError: () => setError("") };
+  return { busy, sending, error, send, clearError: () => setError("") };
 }
