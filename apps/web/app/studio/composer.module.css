@@ -287,3 +287,29 @@
 
 .namesOnly { display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; }
 .namesOnly input { accent-color:var(--accent); }
+
+.suggestions[role="status"] {
+  padding: 12px 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.suggestions .cover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text-muted);
+  background: var(--control);
+  border-radius: 7px;
+}
+.mentionName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-weight: 500;
+}
+.suggestions small {
+  flex: none;
+  font-size: 12px;
+}

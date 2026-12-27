@@ -170,6 +170,48 @@ try {
     await place.locator("img").evaluate((el) => el.decode());
     await click("Кадр 2");
     assert.equal(await place.count(), 0);
+    const field = page.getByLabel("Описание кадра");
+    const options = page.getByRole("listbox", { name: "Упомянуть материал" });
+    await field.fill("test@example");
+    assert.equal(await options.count(), 0);
+    await field.fill("@");
+    await options.waitFor();
+    await options.getByRole("option", { name: /Мира.*Персонаж/ }).waitFor();
+    await options.getByRole("option", { name: /Крыша.*Локация/ }).waitFor();
+    assert.ok(await options.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (process.env.FF_WORKSPACE_SCREENSHOT && !demo)
+      await page.screenshot({
+        path: process.env.FF_WORKSPACE_SCREENSHOT + "/ffmentions.png",
+      });
+    await field.press("ArrowDown");
+    await field.press("Escape");
+    assert.equal(await options.count(), 0);
+    assert.equal(await place.count(), 0);
+    await field.fill("В кадре , рядом море.");
+    await field.evaluate((el) => el.setSelectionRange(8, 8));
+    await page.keyboard.insertText("@Ми");
+    await field.press("Enter");
+    assert.equal(await field.inputValue(), "В кадре @Мира, рядом море.");
+    await chip.click();
+    await field.fill("В кадре @ми");
+    await field.press("Enter");
+    assert.equal(await field.inputValue(), "В кадре @Мира ");
+    await chip.waitFor();
+    await field.fill("В кадре @Мира и @мИ");
+    await options.getByRole("option", { name: /Мира/ }).click();
+    assert.equal(await chip.count(), 1);
+    assert.equal(await field.inputValue(), "В кадре @Мира и @Мира ");
+    await field.fill("В кадре @Мира на @кры");
+    await options.getByRole("option", { name: /Крыша.*Локация/ }).click();
+    assert.equal(await field.inputValue(), "В кадре @Мира на @Крыша ");
+    await place.waitFor();
+    await page.reload();
+    await place.waitFor();
+    await chip.waitFor();
+    await click("Диалоги");
+    await field.fill("@");
+    assert.equal(await options.count(), 0);
+    await click("Видео");
     await click("Кадр 1");
     await page.reload();
     await place.locator("img").evaluate((el) => el.decode());
@@ -241,6 +283,10 @@ try {
       await page.getByRole("checkbox", { name: /Только имена/ }).check();
       await page.reload();
       await button("Убрать персонажа Герой 50").waitFor();
+      await field.fill("Вечер, @герой 50");
+      await options.getByRole("option", { name: /Герой 50/ }).waitFor();
+      await field.press("Enter");
+      assert.equal(await field.inputValue(), "Вечер, @Герой 50 ");
       const sent = page.waitForRequest((req) =>
         req.url().endsWith("/api/command"),
       );
