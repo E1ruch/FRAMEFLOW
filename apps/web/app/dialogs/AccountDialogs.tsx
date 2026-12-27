@@ -78,3 +78,25 @@ export function Help() {
     </>
   );
 }
+
+export function Plans() {
+  const {
+    data: { Models },
+    navigation: { open },
+  } = useWorkspace();
+  return (
+    <>
+      <p>
+        Стоимость одного запуска в тестовых токенах. Покупки в демо отключены.
+      </p>
+      {Models.map(({ ID, Name, Price }) => (
+        <Card key={ID} variant="row">
+          <b>{Name}</b> {Price.toLocaleString("ru-RU")} ток.
+        </Card>
+      ))}
+      <Button variant="secondary" onClick={() => open("wallet")}>
+        Посмотреть баланс
+      </Button>
+    </>
+  );
+}

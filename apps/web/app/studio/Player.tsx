@@ -7,6 +7,7 @@ import { Preview } from "./Preview";
 
 export function Player() {
   const {
+    refresh,
     navigation: { take, shot, open, pending, latest },
   } = useWorkspace();
   return (
@@ -27,7 +28,7 @@ export function Player() {
           </DownloadLink>
         )}
       </div>
-      {pending && (
+      {pending && !refresh && (
         <div role="status" className={styles.status}>
           <Spinner label={null} />
           Создаём тестовый дубль…

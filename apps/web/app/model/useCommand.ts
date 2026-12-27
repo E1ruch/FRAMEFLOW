@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Command } from "./types";
+import type { Command, ResponseData } from "./types";
 import { api, studioKey } from "./api";
 
 export function useCommand(storageKey: string, onSuccess: () => void) {
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function send(command: Command, done?: (id: string) => void) {
+  async function send(
+    command: Command,
+    done?: (id: string, result: ResponseData) => void,
+  ) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -28,7 +31,7 @@ export function useCommand(storageKey: string, onSuccess: () => void) {
       await cache.cancelQueries({ queryKey: studioKey });
       cache.setQueryData(studioKey, result);
       onSuccess();
-      done?.(result.ID);
+      done?.(result.ID, result);
     } catch (err) {
       setError(
         err instanceof TypeError

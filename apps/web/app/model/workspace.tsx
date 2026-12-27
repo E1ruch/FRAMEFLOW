@@ -4,7 +4,9 @@ import { useCommand } from "./useCommand";
 import { useNavigation } from "./useNavigation";
 import { useDraft } from "./useDraft";
 
-function useWorkspaceState(data: ResponseData) {
+type RefreshFailure = (() => Promise<unknown>) | null;
+
+function useWorkspaceState(data: ResponseData, refresh: RefreshFailure) {
   const storageKey = "frameflow:" + data.User;
   const navigation = useNavigation(storageKey, data.State.Projects);
   const commands = useCommand(storageKey, () => navigation.open(""));
@@ -12,7 +14,7 @@ function useWorkspaceState(data: ResponseData) {
     navigation.open("");
     commands.clearError();
   }
-  return { navigation, commands, storageKey, data, close };
+  return { navigation, commands, storageKey, data, refresh, close };
 }
 
 const WorkspaceContext = createContext<ReturnType<
@@ -21,12 +23,14 @@ const WorkspaceContext = createContext<ReturnType<
 
 export function WorkspaceProvider({
   data,
+  refresh,
   children,
 }: {
   data: ResponseData;
+  refresh: RefreshFailure;
   children: ReactNode;
 }) {
-  const value = useWorkspaceState(data);
+  const value = useWorkspaceState(data, refresh);
   return (
     <WorkspaceContext.Provider value={value}>
       <EditorProvider>{children}</EditorProvider>

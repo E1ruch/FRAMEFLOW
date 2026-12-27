@@ -1,63 +1,140 @@
-import shell from "../shared/shell.module.css";
-import styles from "./home.module.css";
-import { Button, cx } from "../ui";
-import { Clapperboard, Plus, Layers, Check, History, Film } from "lucide-react";
-import { selectedTake, cover } from "../model/media";
+import Link from "next/link";
+import { GlassBadge } from "@/components/liquid-glass/glass-badge";
+import { Button } from "../ui";
+import { useWorkspace, useEditor } from "../model/workspace";
+import styles from "./rail.module.css";
 
-import { useWorkspace } from "../model/workspace";
+const icons = {
+  home: (
+    <>
+      <path d="M3 10Q3 9 4 8L10 3.5Q12 2 14 3.5L20 8Q21 9 21 10V18Q21 21 18 21H6Q3 21 3 18Z" />
+      <path className={styles.door} d="M9 21V15Q9 13 11 13H13Q15 13 15 15V21" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle
+        className={styles.sun}
+        cx="8.5"
+        cy="8.5"
+        r="1.6"
+        fill="currentColor"
+        stroke="none"
+      />
+      <path d="m3.5 17 4-4q1-1 2 0l2 2 4.5-5q1-1 2 0l3 3.2" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="2.5" y="4.5" width="19" height="15" rx="4.5" />
+      <path
+        className={styles.play}
+        d="M10 9 15 12 10 15Z"
+        fill="currentColor"
+      />
+    </>
+  ),
+  series: (
+    <>
+      <path d="M3 10H21V18Q21 21 18 21H6Q3 21 3 18Z" />
+      <g className={styles.clap}>
+        <path d="m3 10-.6-3Q2 5 4 4.7L18 2Q20 1.7 20.4 3.7L21 6.5Z M7 4.2l3 4.4m3-5.5 3 4.3" />
+      </g>
+    </>
+  ),
+  plans: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="4" />
+      <path d="M2 10H22" />
+      <path className={styles.stripe} d="M6 15h4" />
+    </>
+  ),
+  contacts: (
+    <>
+      <path d="M3 11.5C3 6 7 3 12 3S21 6 21 11.5 17 20 12 20Q10 20 8 19L3 21 4.5 16Q3 14 3 11.5Z" />
+      {[8, 12, 16].map((x) => (
+        <circle
+          key={x}
+          className={styles.dot}
+          cx={x}
+          cy="11.5"
+          r="1.1"
+          fill="currentColor"
+          stroke="none"
+        />
+      ))}
+    </>
+  ),
+};
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {icons[name]}
+    </svg>
+  );
+}
 
 export function ProjectRail() {
   const {
-    navigation: { open, projects, project, goHome, selectProject, openStudio },
+    navigation: { goHome, open, project, episode, shot, navigate },
   } = useWorkspace();
+  const { selectMode } = useEditor();
+  function create(mode: "video" | "image") {
+    if (!project) return open(mode === "image" ? "imageProject" : "project");
+    selectMode(mode);
+    navigate([project.ID, episode.ID, shot.ID]);
+  }
   return (
-    <aside className={cx(shell.aside, shell.rail, styles.rail)}>
-      <nav aria-label="Разделы">
+    <nav className={styles.rail} aria-label="Разделы">
+      <div>
         <Button aria-current="page" onClick={goHome}>
-          <Clapperboard />
+          <Icon name="home" />
           Главная
         </Button>
-        {project && (
-          <Button onClick={() => openStudio()}>
-            <Film />
-            Студия
-          </Button>
-        )}
-        {project && (
-          <Button onClick={() => openStudio("library")}>
-            <Layers />
-            Материалы
-          </Button>
-        )}
-        {project && (
-          <Button onClick={() => openStudio("takes")}>
-            <History />
-            Дубли
-          </Button>
-        )}
-      </nav>
-      <div className={shell.heading}>
-        Мои сериалы
-        <Button aria-label="Новый сериал" onClick={() => open("project")}>
-          <Plus />
+        <Button onClick={() => create("image")}>
+          <Icon name="image" />
+          Картинка
+        </Button>
+        <Button onClick={() => create("video")}>
+          <Icon name="video" />
+          Видео
         </Button>
       </div>
-      {projects.map((x) => {
-        const src = cover(selectedTake(x.Episodes[0].Shots[0]));
-        return (
-          <Button
-            key={x.ID}
-            className={shell.episode}
-            aria-pressed={x === project}
-            onClick={() => selectProject(x)}
+      <div>
+        <Button onClick={() => open("projects")} aria-label="Мои сериалы">
+          <Icon name="series" />
+          Мои сериалы
+          <GlassBadge
+            className="relative ml-auto bg-violet-600"
+            speed={0.19}
+            dotColor="#e0cdff"
           >
-            {src ? <img src={src} alt="" /> : <Film />}
-            <span>{x.Name}</span>
-            {x === project && <Check />}
-          </Button>
-        );
-      })}
-      {!project && <p>Здесь появятся ваши сериалы</p>}
-    </aside>
+            Хит
+          </GlassBadge>
+        </Button>
+      </div>
+      <div>
+        <Button onClick={() => open("plans")}>
+          <Icon name="plans" />
+          Тарифы
+        </Button>
+        <Link href="/contacts">
+          <Icon name="contacts" />
+          Контакты
+        </Link>
+      </div>
+    </nav>
   );
 }

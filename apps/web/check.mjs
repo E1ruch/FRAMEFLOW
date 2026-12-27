@@ -52,7 +52,13 @@ try {
   }
   assert.equal(api.exitCode, null);
   assert.equal(web.exitCode, null);
+  const offline = (route) => route.fulfill({ status: 503 });
+  await page.route("**/api/state", offline);
   await page.goto(base);
+  const retry = page.getByRole("button", { name: "Повторить", exact: true });
+  await retry.waitFor();
+  await page.unroute("**/api/state", offline);
+  await retry.press("Enter");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("heading", { name: "Неоновый след" }).waitFor();
@@ -91,19 +97,40 @@ try {
     });
   };
   await capture("desktop");
-  await page.getByRole("button", { name: "Материалы", exact: true }).click();
+  const rail = page.getByRole("navigation", { name: "Разделы" });
+  await rail
+    .getByText("Хит", { exact: true })
+    .first()
+    .waitFor({ state: "attached" });
+  await rail.getByRole("link", { name: "Контакты" }).click();
+  await page.getByRole("heading", { name: "Контакты" }).waitFor();
+  await page.getByRole("link", { name: "На главную" }).click();
+  await click("Тарифы");
+  await page.getByRole("dialog").getByText("Cinema Pro").waitFor();
+  await page.keyboard.press("Escape");
+  await click("Картинка");
+  await page
+    .getByRole("button", { name: "Изображение", pressed: true })
+    .waitFor();
+  await click("Библиотека материалов");
   await click("Готово");
   await click("Frameflow — главная");
-  await click("Дубли");
+  await rail.getByRole("button", { name: "Видео", exact: true }).click();
+  await page.getByRole("button", { name: "Видео", pressed: true }).waitFor();
+  await click("История дублей");
   await page.locator("dialog").getByText("Смотреть", { exact: true }).click();
   await page.locator("video").waitFor();
   await click("Frameflow — главная");
   for (const width of [1280, 768, 320, 360, 390]) await fit(width);
   await capture("home");
-  const picker = page.getByRole("button", { name: "Мои сериалы", exact: true });
+  const picker = page.getByRole("button", { name: "Меню", exact: true });
   await picker.focus();
   await page.keyboard.press("Enter");
+  await fit(320);
+  await capture("menu");
+  await click("Мои сериалы");
   await page.getByRole("dialog", { name: "Мои сериалы" }).waitFor();
+  await fit(390);
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.ok(await picker.evaluate((el) => document.activeElement === el));
@@ -185,7 +212,8 @@ try {
   await click("Войти");
   await page.getByText("Ваш первый сериал").waitFor();
   await fit(360);
-  await click("Создать сериал");
+  await click("Меню");
+  await click("Картинка");
   const title = "Новая история " + "А".repeat(80);
   await page.getByLabel("Название").fill(title);
   const projectKeys = [];
@@ -212,6 +240,9 @@ try {
     .getByRole("dialog")
     .getByRole("button", { name: "Создать", exact: true })
     .click();
+  await page
+    .getByRole("button", { name: "Изображение", pressed: true })
+    .waitFor();
   await click("Меню");
   assert.equal(projectKeys.length, 2);
   assert.ok(projectKeys[0]);
@@ -269,11 +300,20 @@ try {
   await click("Cinema Pro");
   await page.getByText("Motion Fast").click();
   await click("Сетка кадров");
+  await page.route("**/api/state", offline);
   await page
     .getByRole("region", { name: "Создание кадра" })
     .getByRole("button", { name: /^Создать/ })
     .click();
   await page.getByRole("status").filter({ hasText: "Создаём" }).waitFor();
+  await retry.waitFor();
+  await fit(320);
+  assert.equal(await prompt.inputValue(), "Ночной город");
+  await retry.press("Enter");
+  await retry.getByRole("status").filter({ hasText: "Загрузка…" }).waitFor();
+  await page.unroute("**/api/state", offline);
+  await retry.waitFor({ state: "hidden" });
+  await fit(360);
   await page.locator("video").waitFor();
   const download = page.waitForEvent("download");
   await page.getByText("Скачать", { exact: true }).click();

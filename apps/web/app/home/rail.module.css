@@ -1,0 +1,119 @@
+.rail {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #1c1c20, #121215 75%);
+  border: 1px solid #ffffff12;
+  box-shadow: var(--shadow-panel);
+  padding: 10px;
+}
+.rail > div {
+  display: grid;
+  gap: 4px;
+}
+.rail > div + div::before {
+  content: "";
+  margin: 10px 12px 6px;
+  height: 1px;
+  background: #ffffff16;
+}
+.rail :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  min-height: 50px;
+  gap: 13px;
+  padding: 0 12px;
+  text-decoration: none;
+  border-radius: 15px;
+  color: #d3d3db;
+  font-size: 15px;
+  font-weight: 520;
+  letter-spacing: -0.2px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.rail svg {
+  color: #a7a7b3;
+  transition: color 0.2s;
+}
+.rail :is(button, a):is(:hover, :focus-visible) {
+  background-color: #ffffff0a;
+  color: white;
+}
+.rail [aria-current="page"] {
+  color: var(--accent);
+  background: linear-gradient(110deg, #bafa681c, #bafa6809);
+  box-shadow: inset 0 0 0 1px #bafa6814;
+}
+.rail :is([aria-current], :hover, :focus-visible) > svg {
+  color: var(--accent);
+}
+.rail :is(:hover, :focus-visible) > svg .door {
+  animation: rise 0.5s;
+}
+.rail :is(:hover, :focus-visible) > svg .sun {
+  animation: sunrise 0.65s;
+}
+.rail :is(:hover, :focus-visible) > svg .play {
+  animation: play 0.5s;
+}
+.clap {
+  transform-origin: 3px 10px;
+}
+.rail :is(:hover, :focus-visible) > svg .clap {
+  animation: clap 0.55s;
+}
+.rail :is(:hover, :focus-visible) > svg .stripe {
+  animation: swipe 0.6s;
+}
+.rail :is(:hover, :focus-visible) > svg .dot {
+  animation: rise 0.42s;
+}
+.dot:nth-of-type(2) {
+  animation-delay: 0.08s !important;
+}
+.dot:nth-of-type(3) {
+  animation-delay: 0.16s !important;
+}
+@keyframes rise {
+  45% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes sunrise {
+  50% {
+    transform: translate(3px, -2px);
+  }
+}
+@keyframes play {
+  45% {
+    transform: translateX(2px);
+  }
+}
+@keyframes clap {
+  40% {
+    transform: rotate(-13deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes swipe {
+  50% {
+    transform: translateX(7px);
+  }
+}
+@media (max-width: 1100px) {
+  .rail {
+    position: static;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+}

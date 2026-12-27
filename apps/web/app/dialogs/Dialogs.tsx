@@ -10,9 +10,13 @@ import { ProjectPicker, CreateForm } from "./Projects";
 import { ModelPicker, FormatPicker } from "./Settings";
 import { Library } from "./Library";
 import { Takes } from "./Takes";
-import { Wallet, Login, Help } from "./AccountDialogs";
+import { ProjectRail } from "../home/ProjectRail";
+import { Plans, Wallet, Login, Help } from "./AccountDialogs";
 
 const panels = {
+  sections: ProjectRail,
+  plans: Plans,
+  imageProject: CreateForm,
   menu: Navigation,
   projects: ProjectPicker,
   project: CreateForm,

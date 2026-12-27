@@ -8,6 +8,7 @@ export async function api(
 ): Promise<ResponseData> {
   const res = await fetch("/api/" + url, {
     cache: "no-store",
+    signal: url === "state" ? AbortSignal.timeout(10000) : undefined,
     ...(body && {
       method: "POST",
       headers: {
@@ -27,7 +28,11 @@ export function useStudioQuery() {
   return useQuery({
     queryKey: studioKey,
     queryFn: () => api("state"),
-    refetchInterval: (q) => (q.state.data?.State.Reserved ? 800 : false),
+    networkMode: "always",
+    refetchInterval: ({ state }) => {
+      if (!state.data?.State.Reserved) return false;
+      return state.status === "error" ? 10000 : 800;
+    },
     retry: 1,
   });
 }

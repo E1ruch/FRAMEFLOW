@@ -1,7 +1,7 @@
 import shell from "../shared/shell.module.css";
 import styles from "./home.module.css";
 import { Button, cx } from "../ui";
-import { ChevronDown, ArrowRight, CircleHelp, FolderOpen } from "lucide-react";
+import { Menu, ArrowRight, CircleHelp } from "lucide-react";
 import { useWorkspace } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
 import { ProjectRail } from "./ProjectRail";
@@ -17,6 +17,15 @@ export function Home() {
     <>
       <header className={shell.header}>
         <Brand />
+        <div className={styles.projectActions}>
+          <Button
+            className={cx(shell.mobile, styles.switch)}
+            onClick={() => open("sections")}
+          >
+            <Menu />
+            Меню
+          </Button>
+        </div>
         <Account />
         <Button
           className={styles.homeHelp}
@@ -27,17 +36,11 @@ export function Home() {
         </Button>
       </header>
       <div className={styles.hub}>
-        <ProjectRail />
+        <aside className={styles.sidebar}>
+          <ProjectRail />
+        </aside>
         <main className={shell.main}>
           {!modal && <ErrorNotice />}
-          <Button
-            className={cx(shell.mobile, styles.switch)}
-            onClick={() => open("projects")}
-          >
-            <FolderOpen />
-            Мои сериалы
-            <ChevronDown />
-          </Button>
           <Banners />
           {project ? (
             <>

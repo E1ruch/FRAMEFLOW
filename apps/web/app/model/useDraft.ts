@@ -34,7 +34,21 @@ export function useDraft(
       });
   };
 
+  function startImage(shotId: string) {
+    const image = models.find((item) => item.Kind === "image");
+    if (image)
+      localStorage.setItem(
+        storageKey + ":" + shotId,
+        JSON.stringify({
+          Model: image.ID,
+          Format: "wide",
+          Prompt: "",
+          Refs: [],
+        }),
+      );
+  }
   return {
+    startImage,
     draft,
     model,
     updateDraft,

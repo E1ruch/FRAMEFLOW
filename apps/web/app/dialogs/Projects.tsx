@@ -1,6 +1,6 @@
 import { Button, Input } from "../ui";
 import { Clapperboard, Plus, Check } from "lucide-react";
-import { useWorkspace } from "../model/workspace";
+import { useEditor, useWorkspace } from "../model/workspace";
 
 export function ProjectPicker() {
   const {
@@ -32,14 +32,24 @@ export function CreateForm() {
     navigation: { modal, project, navigate },
     commands: { busy, send },
   } = useWorkspace();
-  if (modal !== "project" && modal !== "episode") return null;
+  const { startImage } = useEditor();
+  if (modal !== "project" && modal !== "imageProject" && modal !== "episode")
+    return null;
+  const action = modal === "episode" ? "episode" : "project";
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         const Name = String(new FormData(event.currentTarget).get("name"));
-        send({ Action: modal, Name, Parent: project?.ID || "" }, (id) =>
-          navigate(modal === "project" ? [id] : [project.ID, id]),
+        send(
+          { Action: action, Name, Parent: project?.ID || "" },
+          (id, result) => {
+            if (modal === "imageProject") {
+              const created = result.State.Projects.find((x) => x.ID === id);
+              if (created) startImage(created.Episodes[0].Shots[0].ID);
+            }
+            navigate(action === "project" ? [id] : [project.ID, id]);
+          },
         );
       }}
     >

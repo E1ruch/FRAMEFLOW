@@ -1,3 +1,4 @@
+import { RetryButton } from "./RetryButton";
 import shell from "./shell.module.css";
 import { Button } from "../ui";
 import { Plus, Coins, X } from "lucide-react";
@@ -51,15 +52,27 @@ export function Account() {
 }
 export function ErrorNotice() {
   const {
+    refresh,
     commands: { error, clearError },
   } = useWorkspace();
-  if (!error) return null;
   return (
-    <div role="alert" className={shell.error}>
-      {error}
-      <Button aria-label="Закрыть ошибку" onClick={clearError}>
-        <X />
-      </Button>
-    </div>
+    <>
+      {refresh && (
+        <div className={shell.refresh}>
+          <span role="alert">
+            Не удалось обновить студию. Статус и баланс могли измениться.
+          </span>
+          <RetryButton retry={refresh} />
+        </div>
+      )}
+      {error && (
+        <div role="alert" className={shell.error}>
+          {error}
+          <Button aria-label="Закрыть ошибку" onClick={clearError}>
+            <X />
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
