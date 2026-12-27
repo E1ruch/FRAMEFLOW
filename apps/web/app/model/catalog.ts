@@ -16,20 +16,8 @@ export const groups = [
   [7, 4, 6],
 ];
 export const modes = [
-  {
-    kind: "video",
-    label: "Видео",
-    hint: "Опишите сцену и выберите формат ролика",
-  },
-  {
-    kind: "image",
-    label: "Изображение",
-    hint: "Создайте кадр по описанию и образцам",
-  },
-  {
-    kind: "voice",
-    label: "Диалоги",
-    hint: "Введите реплику для озвучки персонажа",
-  },
+  { kind: "video", label: "Видео" },
+  { kind: "voice", label: "Диалоги" },
 ] as const;
-export type Mode = (typeof modes)[number]["kind"];
+// Исторические дубли и каталог демо по-прежнему могут содержать изображения.
+export type Mode = (typeof modes)[number]["kind"] | "image";

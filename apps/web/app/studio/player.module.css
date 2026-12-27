@@ -1,4 +1,4 @@
-.modalHero {
+.player {
   position:relative;
   isolation:isolate;
   overflow:hidden;
@@ -46,7 +46,7 @@ video.media { cursor:pointer; }
 @keyframes reveal { from {opacity:0;} to {opacity:1;} }
 @media (prefers-reduced-motion:no-preference) { .media,.placeholder,.status { animation:reveal .16s ease-out; } }
 @media (max-width:760px) {
-  .modalHero { height:45dvh; min-height:200px; }
+  .player { height:45dvh; min-height:200px; }
   .overlay,.controls { left:7px; right:7px; }
   .overlay { top:7px; }
   .overlay button,.overlay a { padding:7px 9px; min-height:36px; gap:5px; }

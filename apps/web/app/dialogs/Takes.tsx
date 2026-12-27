@@ -8,7 +8,7 @@ import { useWorkspace, useEditor } from "../model/workspace";
 export function Takes() {
   const { updateDraft } = useEditor();
   const {
-    navigation: { shot, setViewedTake, open, inStudio },
+    navigation: { shot, setViewedTake, open },
     commands: { send },
     data,
     close,
@@ -36,7 +36,7 @@ export function Takes() {
                 variant="secondary"
                 onClick={() => {
                   setViewedTake(x.ID);
-                  if (inStudio) open("preview"); else close();
+                  open("preview");
                 }}
               >
                 Смотреть

@@ -53,7 +53,6 @@ function EditorProvider({ children }: { children: ReactNode }) {
     navigation.shot,
     navigation.take,
     data.Models,
-    navigation.inImages,
   );
 
   return (

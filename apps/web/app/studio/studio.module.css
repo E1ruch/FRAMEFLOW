@@ -1,17 +1,10 @@
 /* The canvas is the workspace; the dock belongs to layout, never overlays the grid. */
 .main { background:#0b0c0e; height:100dvh; min-height:0; overflow:hidden; }
 .sidebar { background:#111214; border-color:#222327; padding:0 12px 12px; }
-.sidebar > button:first-child { font-size:19px; height:56px; min-height:56px; letter-spacing:-.7px; }
-.sidebar > button:first-child svg { width:27px; height:27px; }
 .header { height:52px !important; min-height:52px !important; padding:0 20px !important; border-color:#222327; gap:14px; }
 .crumb { display:flex; align-items:center; gap:9px; font-size:13px; min-width:0; color:#aaadb4; }
 .crumb > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.crumb svg { color:#696b71; }
 .crumb b { font-size:13px; font-weight:550; color:#f0f0f1; }
-.headerActions { display:flex; gap:4px; }
-.iconButton { width:30px; height:30px; border-radius:7px; color:#a5a7ad; }
-.iconButton:hover { background:#25262a; color:white; }
-.mobileModes { display:none; }
 .viewport { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .gridSurface { padding:22px 22px 28px; min-width:0; }
 .shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(184px,1fr)); gap:12px; align-items:start; }
@@ -49,17 +42,10 @@
 .episodeList button span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .episodeList button small { font-size:11px; color:#74777e; }
 .episodeList button[aria-current="true"] { background:#242629; color:white; }
-.navBottom { margin-top:auto; padding-top:12px; border-top:1px solid #25262a; display:grid; gap:3px; }
-.navBottom button { min-height:34px; padding:0 8px; justify-content:flex-start; font-size:12px; color:#aeb0b6; border-radius:7px; }
-.navBottom button small { margin-left:auto;font-size:10px;color:#777980; }
-.navBottom button:hover { background:#242629; color:white; }
 @media (min-width:1101px) and (max-width:1380px) { .shots { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (min-width:1381px) { .shots { grid-template-columns:repeat(5,minmax(0,1fr)); } }
 @media (min-width:1800px) { .shots { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media (max-width:1100px) {
-  .mobileModes { display:block; padding:0 14px; border-bottom:1px solid #25262a; }
-  .mobileModes .modeSwitch { flex-direction:row; border:0; padding:5px 0; }
-  .mobileModes .modeSwitch button { min-height:32px; }
   .gridSurface { padding:16px; }
 }
 @media (max-width:760px) {
@@ -68,10 +54,42 @@
   .header { padding:0 9px !important; height:50px !important; min-height:50px !important; gap:5px; }
   .crumb { font-size:12px;gap:4px; }
   .crumb b { font-size:12px; }
-  .headerActions { gap:1px; }
-  .iconButton { width:26px; height:30px; }
   .dock { padding:0 9px max(8px,env(safe-area-inset-bottom)); }
-  .mobileModes .modeSwitch { gap:5px; }
-  .mobileModes { padding:0 8px; }
 }
-@media (max-width:390px) { .crumb > span,.crumb > svg { display:none; } .headerActions { margin-left:auto; } .cardStatus { font-size:10px; padding:4px; } }
+@media (max-width:390px) { .cardStatus { font-size:10px; padding:4px; } }
+.navHeading select,.mobileNav { display:none; }
+.navHeading button { color:var(--text); }
+.navHeading { margin-top:16px; }
+.header .modeSwitch,.views { display:flex; flex-direction:row; align-items:center; gap:4px; padding:0; border:0; }
+.header .modeSwitch button,.views button { font-size:13px; font-weight:500; color:var(--text-muted); padding:0 12px; min-height:34px; border-radius:8px; }
+.header .modeSwitch button[aria-pressed=true],.views button[aria-pressed=true] { color:var(--text); background:var(--surface-raised); }
+.views { padding:12px 22px 0; }
+.views button[aria-pressed=true] svg { color:var(--accent); }
+.views button:hover,.header .modeSwitch button:hover { color:white; }
+.panel { display:flex; flex-direction:column; gap:14px; margin:auto; max-width:556px; padding:24px 18px; overflow-wrap:anywhere; }
+.panel > h2 { display:flex; align-items:center; gap:12px; outline:none; }
+.panel > h2 button { width:36px; height:36px; border-radius:9px; background:var(--control); }
+.panel form { display:flex; flex-direction:column; gap:14px; }
+.panel form a { color:var(--accent); padding:12px 0; }
+.panel form button { min-height:40px; }
+.preview { max-width:1000px; height:100%; padding-block:12px; }
+.preview > div { flex:1; }
+
+@media(max-width:1100px){
+  .mobileNav { display:block; }
+  .mobileNav .navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px 12px 0; }
+  .navHeading { margin:0; gap:4px; }
+  .navHeading select { display:block; flex:1; min-width:0; height:36px; border:1px solid var(--border); background:var(--surface); color:white; border-radius:8px; padding:0 6px; }
+  .navHeading button { width:36px; height:36px; background:var(--surface-raised); }
+  .navHeading span,.episodeList,.crumb span { display:none; }
+  .views { padding:8px 12px 0; }
+}
+@media(max-width:520px){
+  .views button,.header .modeSwitch button { font-size:12px; padding:0 7px; gap:5px; }
+  .views { justify-content:space-between; }
+  .header .modeSwitch button svg { display:none; }
+  .mobileNav .navigation { padding-inline:8px; }
+  .project select,.navHeading select { font-size:12px; }
+  .preview { padding:8px; }
+}
+@media(max-height:560px) { .main { overflow-y:auto; } .viewport { flex:none; min-height:220px; max-height:60dvh; } }

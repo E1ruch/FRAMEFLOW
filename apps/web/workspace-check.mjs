@@ -56,13 +56,10 @@ try {
  });
  await page.goto(base);
  const click=(name)=>page.getByRole("button",{name,exact:true}).click();
- await page.getByRole("heading",{name:"Тестовый сериал"}).waitFor();
- for(const width of [1440,768,390,320]) {
-  await page.setViewportSize({width,height:820});
-  await page.getByRole("navigation",{name:"Разделы"}).getByText("Картинка").waitFor();
-  assert.ok(await page.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth),"home overflow "+width);
-  if(process.env.FF_WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/home-"+width+".png"});
- }
+ page.setDefaultTimeout(7500);
+ await page.getByRole("group",{name:"Кадры серии"}).waitFor();
+ assert.equal(await page.getByText(/HappyWan|Главная|Картинка|Изображение/).count(),0);
+ await page.setViewportSize({width:320,height:820});
  await click("Создать сериал");
  assert.equal(await page.getByRole("dialog").count(),0);
  const title=page.getByLabel("Название",{exact:true});
@@ -84,7 +81,7 @@ try {
  assert.equal(await title.inputValue(),"Серия 2");
  await click("Отмена");
  await page.setViewportSize({width:1440,height:900});
- await click("Продолжить");
+
  const grid=page.getByRole("group",{name:"Кадры серии"});
  await grid.waitFor();
  const dock=page.getByRole("region",{name:"Создание кадра"});
@@ -101,21 +98,30 @@ try {
   const bottom=await dock.boundingBox();
   assert.ok(last.y+last.height <= bottom.y+1,`last card under dock at ${width}`);
  }
- for(const width of [1440,1280]) {
+ for(const width of [320,390,1440,1280]) {
   await fit(width);
   await grid.getByRole("button",{name:"Кадр 1",exact:true}).scrollIntoViewIfNeeded();
   if(process.env.FF_WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/studio-"+width+".png"});
  }
+ await page.evaluate(()=>localStorage.setItem("frameflow:mock@example.test:h1",
+   JSON.stringify({Model:"image",Prompt:"Прежнее описание",Refs:[1],Format:"1:1"})));
+ await click("Кадр 1");
+ assert.equal(await page.getByLabel("Описание кадра").inputValue(),"Прежнее описание");
+ await page.getByRole("button",{name:"Видео",pressed:true}).waitFor();
+ await page.getByRole("button",{name:"Убрать материал Аки"}).waitFor();
  await click("Кадр 2");
  assert.equal(await page.getByLabel("Описание кадра").inputValue(),"Тестовый кадр 2");
  await click("Смотреть кадр 2");
- await page.getByRole("dialog",{name:"Просмотр кадра"}).waitFor();
+ await page.getByRole("region",{name:"Просмотр кадра"}).waitFor();
  await page.locator("video").waitFor();
+ assert.equal(await page.locator("dialog").count(),0);
+ assert.ok(await dock.isVisible());
  await page.keyboard.press("Escape");
- await page.getByRole("dialog").waitFor({state:"detached"});
+ await grid.waitFor();
+ assert.equal(await page.getByRole("dialog").count(),0);
  await click("История дублей");
- await page.getByRole("dialog",{name:"История дублей"}).getByRole("button",{name:"Смотреть",exact:true}).click();
- await page.getByRole("dialog",{name:"Просмотр кадра"}).waitFor();
+ await page.getByRole("button",{name:"Смотреть",exact:true}).click();
+ await page.getByRole("region",{name:"Просмотр кадра"}).waitFor();
  await page.keyboard.press("Escape");
  await click("Добавить кадр");
  await grid.getByRole("button",{name:"Кадр 10",exact:true}).waitFor();
@@ -190,7 +196,17 @@ try {
  await prompt.press("Control+Enter");
  await grid.getByRole("button",{name:"Смотреть кадр 10",exact:true}).waitFor();
  assert.equal(await prompt.inputValue(),"Новый кадр");
- await page.getByRole("navigation",{name:"Проект"}).getByRole("button",{name:"HappyWan API",exact:true}).click();
+ await click("Библиотека материалов");
+ assert.equal(await page.locator("dialog").count(),0);
+ await click("Аки");
+ await click("Готово");
+ assert.equal(await prompt.inputValue(),"Новый кадр");
+ await click("Диалоги");
+ await click("Видео");
+ await click("Профиль");
+ await page.getByRole("link",{name:"Панель администратора"}).click();
+ await page.waitForURL("**/admin");
+ await page.getByRole("heading",{name:"Панель администратора"}).waitFor();
  await page.getByRole("heading",{name:"Реальная генерация отключена"}).waitFor();
  assert.equal(submitted,0);
  enabled=true;
@@ -240,15 +256,15 @@ try {
  await page.getByRole("button",{name:"Создаём…",disabled:true}).waitFor();
  finish();
  await page.getByRole("group",{name:"Кадры серии"}).waitFor();
- await click("Меню");
- await page.getByRole("combobox",{name:"Мои сериалы"}).selectOption("p1");
- await page.getByRole("dialog").waitFor({state:"detached"});
- await click("Меню");
- await click("На главную");
- await page.getByRole("heading",{name:"Тестовый сериал"}).waitFor();
- await page.getByRole("combobox",{name:"Мои сериалы"}).selectOption("p2");
- await page.getByRole("heading",{name:"Первый проект"}).waitFor();
+ const projects=page.getByRole("combobox",{name:"Мои сериалы"});
+ await projects.selectOption("p1");
+ await grid.getByRole("button",{name:"Кадр 2",exact:true}).waitFor();
+ await projects.selectOption("p2");
+ await page.reload();
+ await grid.waitFor();
+ assert.equal(await projects.inputValue(),"p2");
+ assert.equal(await page.locator("dialog").count(),0);
  await fit(320);
  assert.deepEqual(errors,[]);
- console.log("Workspace mock check OK: home, create, retry, project switch, editor, widths, disabled/owner gate, quote invalidation, confirmed submit once, recovery, status, download, logout.");
+ console.log("Workspace mock check OK: editor entry, create, retry, project switch, editor, widths, disabled/owner gate, quote invalidation, confirmed submit once, recovery, status, download, logout.");
 } finally { await browser.close(); }

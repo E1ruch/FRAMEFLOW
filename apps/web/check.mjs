@@ -61,7 +61,7 @@ try {
   await retry.press("Enter");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("heading", { name: "Неоновый след" }).waitFor();
+  await page.getByRole("group", { name: "Кадры серии" }).waitFor();
   const fit = async (width) => {
     await page.setViewportSize({ width, height: 800 });
     for (const selector of [
@@ -97,186 +97,13 @@ try {
     });
   };
   await capture("desktop");
-  const rail = page.getByRole("navigation", { name: "Разделы" });
-  const checkRail = async () => {
-    const home = rail.getByRole("button", { name: "Главная" });
-    assert.equal(await home.getAttribute("aria-current"), "page");
-    await home.press("Tab");
-    assert.ok(
-      await rail
-        .getByRole("button", { name: "Картинка" })
-        .evaluate((el) => el.matches(":focus-visible")),
-    );
-    assert.ok(
-      await rail.getByText("Мои сериалы", { exact: true }).evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return (
-          range.getClientRects().length === 1 &&
-          el.scrollWidth <= el.clientWidth
-        );
-      }),
-    );
-  };
-  await fit(1280);
-  await checkRail();
-  assert.equal(await rail.getByText("Хит", { exact: true }).count(), 0);
-  assert.equal(await rail.getByRole("link", { name: "Контакты" }).count(), 0);
-  assert.equal(await rail.getByRole("button", { name: "Тарифы" }).count(), 0);
-  await page.goto(base + "/contacts");
-  await page.getByRole("heading", { name: "Неоновый след" }).waitFor();
-  assert.equal(page.url(), base + "/");
-  await click("Картинка");
-  const imagePrompt = page.getByRole("textbox", { name: "Описание картинки" });
-  await imagePrompt.waitFor();
-  assert.equal(page.url(), base + "/?image");
-  await rail
-    .getByRole("button", { name: "Картинка", current: "page" })
-    .waitFor();
-  await capture("image");
-  await page.getByRole("button", { name: /Создать 12/ }).waitFor();
-  await click("Формат 1:1");
-  const quantities = page.getByRole("radiogroup", {
-    name: "Количество картинок",
-  });
-  for (const n of [2, 3, 4]) {
-    await quantities.getByRole("radio", { name: "×" + n }).click();
-    await page
-      .getByRole("button", { name: new RegExp("Создать " + 12 * n) })
-      .waitFor();
-  }
-  await page.getByRole("radio", { name: "3:4" }).click();
-  await page.keyboard.press("Escape");
-  await click("Библиотека материалов");
-  await click("Готово");
-  await page.getByRole("combobox", { name: "Модель" }).click();
-  await page.getByRole("listbox").waitFor();
-  assert.equal(
-    await page
-      .getByRole("listbox")
-      .evaluate(
-        (list) =>
-          getComputedStyle(list.closest("[data-glass-popup]")).borderTopWidth,
-      ),
-    "0px",
-  );
-  await page.getByRole("option", { name: "Sketch Fast" }).click();
-  await page.getByRole("combobox", { name: "Стиль" }).click();
-  await page.getByRole("option", { name: "Аниме" }).click();
-  await imagePrompt.fill("Ночной");
-  await imagePrompt.press("Enter");
-  await imagePrompt.pressSequentially("парк");
-  await page.reload();
-  await imagePrompt.waitFor();
-  assert.equal(await imagePrompt.inputValue(), "Ночной\nпарк");
-  await page.route("**/api/command", offline, { times: 1 });
-  await imagePrompt.press("Control+Enter");
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "Сервер недоступен" })
-    .waitFor();
-  assert.equal(await imagePrompt.inputValue(), "Ночной\nпарк");
-  const request = page.waitForRequest("**/api/command");
-  const release = Promise.withResolvers();
-  await page.route(
-    "**/api/command",
-    async (route) => {
-      await release.promise;
-      await route.continue();
-    },
-    { times: 1 },
-  );
-  await page.getByRole("button", { name: /Повторить 24/ }).click();
-  const waiting = page.locator('article[aria-busy="true"]');
-  assert.equal(await waiting.count(), 4);
-  await fit(320);
-  await fit(1280);
-  release.resolve();
-  const input = (await request).postDataJSON().Input;
-  assert.equal(input.Model, "light");
-  assert.equal(input.Prompt, "Ночной\nпарк · Аниме");
-  await click("Просмотр выбранного кадра");
-  await page.getByRole("img", { name: "Изображение кадра" }).waitFor();
-  await page.keyboard.press("Escape");
-  assert.ok(
-    await page
-      .getByRole("img", { name: "Изображение кадра" })
-      .evaluate(async (img) => {
-        await img.decode();
-        return img.naturalWidth * 4 === img.naturalHeight * 3;
-      }),
-  );
-  await page.getByRole("button", { name: "Открыть изображение 4" }).waitFor();
-  await waiting.first().waitFor({ state: "detached" });
-  const jpg = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Скачать JPG", exact: true }).click();
-  const imageFile = await jpg;
-  assert.equal(await imageFile.failure(), null);
-  assert.match(imageFile.suggestedFilename(), /\.jpg$/i);
-  await fit(320);
-  await capture("image-result");
-  const viewer = page.getByRole("dialog", { name: "Просмотр изображения" });
-  const card = page
-    .getByRole("article")
-    .filter({ has: page.getByRole("img", { name: "Изображение кадра" }) });
-  for (const label of ["Скачать", "Улучшить", "Изменить", "Удалить"]) {
-    const tool = card.locator('[data-tip="' + label + '"]');
-    await tool.hover();
-    assert.equal(
-      await tool.evaluate((el) => getComputedStyle(el, "::after").content),
-      '"' + label + '"',
-    );
-  }
-  await card.getByRole("button", { name: "Улучшить" }).click();
-  await viewer.getByRole("button", { name: "Вернуть оригинал" }).waitFor();
-  await page.keyboard.press("Escape");
-  await viewer.waitFor({ state: "hidden" });
-  await card.getByRole("button", { name: "Изменить" }).click();
-  assert.equal(await imagePrompt.inputValue(), input.Prompt);
-  await click("Открыть изображение 4");
-  await viewer.waitFor();
-  await fit(320);
-  await viewer.getByRole("button", { name: "Улучшить" }).click();
-  await viewer.getByRole("button", { name: "Вернуть оригинал" }).waitFor();
-  const enhancedDownload = page.waitForEvent("download");
-  await viewer.getByRole("link", { name: "Скачать JPG", exact: true }).click();
-  assert.equal(await (await enhancedDownload).failure(), null);
-  await viewer.getByRole("button", { name: "Изменить" }).click();
-  await viewer.waitFor({ state: "hidden" });
-  assert.equal(await imagePrompt.inputValue(), input.Prompt);
-  await card.getByRole("button", { name: "Удалить" }).click();
-  await click("Удалить из галереи");
-  await click("Вернуть удалённое");
-  await click("Открыть изображение 4");
-  await page.keyboard.press("Escape");
-  await viewer.waitFor({ state: "hidden" });
-  await fit(1280);
-  await page.goBack();
-  await rail.getByRole("button", { name: "Видео", exact: true }).click();
-  await page.getByRole("button", { name: "Видео", pressed: true }).waitFor();
+  assert.equal(await page.getByText(/Главная|Картинка|HappyWan/).count(),0);
   await click("История дублей");
-  await page
-    .locator("dialog")
-    .getByText("Смотреть", { exact: true })
-    .last()
-    .click();
+  await page.getByRole("button",{name:"Смотреть",exact:true}).first().click();
   await page.locator("video").waitFor();
   await page.keyboard.press("Escape");
-  await click("Frameflow — главная");
-  for (const width of [1280, 768, 320, 360, 390]) await fit(width);
-  await capture("home");
-  await fit(320);
-  await rail.getByRole("combobox", { name: "Мои сериалы" }).waitFor();
-  await rail.getByRole("button", { name: "Создать сериал" }).press("Enter");
-  await page.getByLabel("Название", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("dialog").count(), 0);
-  await page.keyboard.press("Escape");
   await fit(390);
-  await click("Следующий кадр");
-  await click("Предыдущий кадр");
-  await click("Продолжить");
-  await page.getByRole("group", { name: "Кадры серии" }).waitFor();
-  for (const name of ["Диалоги", "Изображение", "Видео"]) {
+  for (const name of ["Диалоги", "Видео"]) {
     await click(name);
     await page.getByRole("button", { name, exact: true, pressed: true }).waitFor();
   }
@@ -309,11 +136,7 @@ try {
   await capture("editor");
   await page.keyboard.press("Escape");
   await fit(390);
-  await click("Меню");
-  await page.keyboard.press("Escape");
-  await click("Меню");
-  await click("На главную");
-  await click("Продолжить");
+  await page.getByRole("combobox",{name:"Серия",exact:true}).waitFor();
   await fit(1440);
   await click("Просмотр выбранного кадра");
   assert.equal(
@@ -341,15 +164,11 @@ try {
   const old = await page.locator("video").getAttribute("src");
   await page.keyboard.press("Escape");
   await click("Профиль");
-  await page.locator("select").selectOption({ index: 1 });
-  await page.locator("dialog input").fill(process.env.DEMO_CODE);
+  await page.getByRole("combobox",{name:"Профиль"}).selectOption({ index: 1 });
+  await page.getByLabel("Код входа").fill(process.env.DEMO_CODE);
   await click("Войти");
   await page.getByText("Ваш первый сериал").waitFor();
   await fit(360);
-  await click("Картинка");
-  await imagePrompt.fill("Первый кадр");
-  await fit(320);
-  await capture("image-mobile");
   await click("Создать сериал");
   const title = "Новая история " + "А".repeat(80);
   await page.getByLabel("Название").fill(title);
@@ -368,26 +187,20 @@ try {
     { times: 1 },
   );
   await page
-    .getByRole("dialog")
     .getByRole("button", { name: "Создать", exact: true })
     .click();
   await page.getByRole("alert").waitFor();
   assert.equal(await page.getByLabel("Название").inputValue(), title);
   await page
-    .getByRole("dialog")
     .getByRole("button", { name: "Создать", exact: true })
     .click();
-  await page.getByRole("button", { name: "В студию" }).waitFor();
-  assert.equal(await imagePrompt.inputValue(), "Первый кадр");
-  await click("В студию");
-  await click("Меню");
+  await page.getByRole("group",{name:"Кадры серии"}).waitFor();
   assert.equal(projectKeys.length, 2);
   assert.ok(projectKeys[0]);
   assert.equal(projectKeys[0], projectKeys[1]);
   await fit(360);
   await click("Новая серия");
   await page
-    .getByRole("dialog")
     .getByRole("button", { name: "Создать", exact: true })
     .click();
   await click("Добавить кадр");
@@ -480,19 +293,14 @@ try {
   await click("Просмотр выбранного кадра");
   await page.locator("audio").waitFor();
   await page.keyboard.press("Escape");
-  await click("Изображение");
-  await page
-    .getByRole("region", { name: "Создание кадра" })
-    .getByRole("button", { name: /^Создать/ })
-    .click();
-  await page.getByRole("img", { name: "Изображение кадра" }).waitFor();
+  assert.equal(await page.locator("dialog").count(),0);
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth),
     360,
   );
   assert.deepEqual(errors, []);
   console.log(
-    "OK: profiles, project, episode, shot, model, MP4 download, reload, access, audio, image, mobile",
+    "OK: profiles, project, episode, shot, model, MP4 download, reload, access, audio, mobile",
   );
 } finally {
   await browser?.close();

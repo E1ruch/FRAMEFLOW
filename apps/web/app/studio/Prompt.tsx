@@ -86,6 +86,7 @@ export function Prompt() {
         aria-keyshortcuts="Control+Enter Meta+Enter"
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
+          if (selected && event.key === "Escape") event.preventDefault();
           if (
             ["Escape", "ArrowLeft", "ArrowRight", "Home", "End"].includes(
               event.key,

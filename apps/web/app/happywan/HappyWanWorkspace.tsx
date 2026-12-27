@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, RefreshCw, ShieldCheck, Sparkles, Film, LockKeyhole, AlertCircle } from "lucide-react";
+import { ArrowLeft, Download, RefreshCw, ShieldCheck, Film, Sparkles, LockKeyhole, AlertCircle } from "lucide-react";
 import { Button, Input, Select, TextArea, Spinner, cx } from "../ui";
 import { Brand } from "../shared/Chrome";
-import { useWorkspace } from "../model/workspace";
 import styles from "./happywan.module.css";
 
 type Config = { enabled: boolean; authenticated: boolean; region: string };
@@ -37,7 +36,6 @@ const fileUrl = (id: string) => "/api/happywan/jobs/" + encodeURIComponent(id) +
 const errorText = (err: unknown) => err instanceof Error ? err.message : "Не удалось выполнить запрос.";
 
 export function HappyWanWorkspace() {
-  const { navigation: { goHome, project, episode, shot, navigate } } = useWorkspace();
   const [config, setConfig] = useState<Config>();
   const [error,setError] = useState("");
   const [password,setPassword] = useState("");
@@ -167,19 +165,23 @@ export function HappyWanWorkspace() {
       <header className={styles.header}>
         <Brand />
         <span className={styles.divider}/>
-        <Button onClick={goHome} className={styles.back}><ArrowLeft size={16}/> Демо-студия</Button>
-        {project && <Button onClick={() => navigate([project.ID,episode.ID,shot.ID])} className={styles.back}><Film size={16}/> К кадру</Button>}
-        <span className={styles.mode}><span/> {auth ? "Реальный API" : "API отключён"}</span>
+        <a href="/" className={styles.back}><ArrowLeft size={16}/>В редактор</a>
+        <span className={styles.mode}><span/> {auth ? "Владелец" : config?.enabled ? "Требуется вход" : config ? "API отключён" : "Проверка API"}</span>
         {auth && <Button variant="secondary" disabled={!!busy} onClick={logout}>Выйти</Button>}
       </header>
       <main className={styles.main}>
         <div className={styles.title}>
-          <div><p>ПРОВАЙДЕР · ALIBABA CLOUD</p><h1>HappyWan</h1><span>Создание видео напрямую через официальный API.</span></div>
+          <div><h1>Панель администратора</h1><h2>HappyWan</h2><span>Alibaba Cloud · Генерация видео</span></div>
           <ShieldCheck size={30}/>
         </div>
+        {auth && <div className={styles.summary}>
+          <div>Регион <b>{config.region}</b></div>
+          <div>В работе <b>{jobs.filter(j => !["succeeded","failed","canceled"].includes(j.status)).length}</b></div>
+          <div>Готово <b>{jobs.filter(j => j.status==="succeeded").length}</b></div>
+        </div>}
         {error && <div role="alert" className={styles.error}><AlertCircle size={16}/> {error}</div>}
         {!config ? <div className={styles.gate}>{error ? <Button variant="secondary" onClick={fetchConfig}>Повторить подключение</Button> : <Spinner/>}</div> :
-          !config.enabled ? <section className={styles.gate}><LockKeyhole size={32}/><h2>Реальная генерация отключена</h2><p>Настройте локальный API и лимит расходов по документации проекта. Демо-студия работает отдельно. Никаких запросов к Alibaba не отправляется.</p><Button variant="secondary" onClick={fetchConfig}><RefreshCw size={16}/> Проверить настройки</Button><Button onClick={goHome}>Вернуться в демо</Button></section> :
+          !config.enabled ? <section className={styles.gate}><LockKeyhole size={32}/><h2>Реальная генерация отключена</h2><p>Настройте локальный API и лимит расходов по документации проекта. Демо-студия работает отдельно. Никаких запросов к Alibaba не отправляется.</p><Button variant="secondary" onClick={fetchConfig}><RefreshCw size={16}/> Проверить настройки</Button></section> :
           !auth ? <form className={styles.gate} onSubmit={e=>{e.preventDefault();void login();}}>
             <LockKeyhole size={32}/><h2>Вход владельца</h2><p>Отдельный локальный пароль доступа к платным операциям. Не вводите API-ключ Alibaba.</p>
             <Input aria-label="Пароль владельца" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>

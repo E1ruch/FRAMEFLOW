@@ -269,61 +269,6 @@
     display: none;
   }
 }
-.home .brand {
-  padding: 0;
-}
-.home .right {
-  margin-left: auto;
-  gap: 10px;
-}
-.home .demo {
-  display:flex;
-  order: -1;
-  border: none;
-}
-.home .avatar {
-  background: linear-gradient(130deg, #9876ff, #e383bb);
-  color: white;
-  border-radius: var(--radius-md);
-  width: 38px;
-  height: 38px;
-}
-.home .balance {
-  height: 40px;
-  padding-inline: 14px;
-}
-.home .balance svg:last-child {
-  display: none;
-}
-@media (max-width: 760px) {
-  .home .brand {
-    height: 60px;
-    min-height: 60px;
-    font-size: 20px;
-    gap: 5px;
-  }
-  .home .brand svg {
-    width: 28px;
-  }
-  .home .right {
-    gap: 6px;
-  }
-  .home .balance {
-    padding: 0 10px;
-  }
-}
-.home .balance {
-  background: linear-gradient(145deg, #1d1d21, #121215);
-  border: 1px solid #303034;
-  box-shadow: var(--shadow-panel);
-}
-@media (max-width: 760px) {
-  .home .avatar {
-    width: 34px;
-    height: 36px;
-  }
-}
-
 .workspace { grid-template-columns: 220px minmax(0, 1fr); }
 .workspace .aside { padding-inline: 12px; }
 .workspace .brand { height: 60px; min-height: 60px; font-size: 21px; }
@@ -334,3 +279,5 @@
 .workspace .episode img { width: 38px; height: 25px; border-radius: 5px; }
 .workspace .side { min-height: 36px; }
 @media (max-width: 760px) { .workspace .header { padding-inline: 8px; min-height: 58px; height: 58px; } }
+
+.brand { display:flex; align-items:center; gap:9px; }

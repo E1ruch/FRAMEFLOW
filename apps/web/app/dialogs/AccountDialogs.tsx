@@ -10,7 +10,9 @@ export function Wallet() {
       <h2>
         {state.Available} доступно · {state.Reserved} в резерве
       </h2>
-      <p>Внутренний лимит демонстрации. Покупки и реальные списания отсутствуют.</p>
+      <p>
+        Внутренний лимит демонстрации. Покупки и реальные списания отсутствуют.
+      </p>
       {state.Ledger.slice()
         .reverse()
         .map((x, i) => (
@@ -27,7 +29,7 @@ export function Wallet() {
 export function Login() {
   const {
     data,
-    commands: { send },
+    commands: { busy, send },
   } = useWorkspace();
   return (
     <form
@@ -41,6 +43,7 @@ export function Login() {
         });
       }}
     >
+      <a href="/admin">Панель администратора</a>
       <Select aria-label="Профиль" name="Email" defaultValue={data.User}>
         {data.Users.map((u) => (
           <option key={u}>{u}</option>
@@ -52,7 +55,7 @@ export function Login() {
         required
         placeholder="Код из .env · DEMO_CODE"
       />
-      <Button type="submit" variant="primary">
+      <Button type="submit" disabled={busy} variant="primary">
         Войти
       </Button>
     </form>
@@ -63,7 +66,7 @@ export function Help() {
   return (
     <>
       <p>
-        На главной нажмите «Создать сериал». Добавьте кадр, выберите материалы и
+        Выберите сериал или создайте новый. Добавьте кадр, выберите материалы и
         опишите сцену. В истории дублей можно скачать любой вариант для монтажа
         в CapCut.
       </p>

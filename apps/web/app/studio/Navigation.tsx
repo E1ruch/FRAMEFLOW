@@ -1,8 +1,7 @@
 import { ProjectSelect } from "../shared/ProjectSelect";
-import shell from "../shared/shell.module.css";
 import styles from "./studio.module.css";
-import { Button, cx } from "../ui";
-import { Plus, ChevronLeft, Film, Image, Mic, Sparkles } from "lucide-react";
+import { Button } from "../ui";
+import { Plus, Film, Mic } from "lucide-react";
 import { modes } from "../model/catalog";
 import { useWorkspace, useEditor } from "../model/workspace";
 
@@ -11,7 +10,7 @@ export function ModeSwitch() {
   return (
     <div className={styles.modeSwitch} role="group" aria-label="Тип результата">
       {modes.map(({ label, kind }) => {
-        const Icon = { video: Film, image: Image, voice: Mic }[kind];
+        const Icon = kind === "video" ? Film : Mic;
         return (
           <Button
             key={kind}
@@ -19,30 +18,26 @@ export function ModeSwitch() {
             onClick={() => selectMode(kind)}
           >
             <Icon size={15} />
-            <span>{label}</span>
+            {label}
           </Button>
         );
       })}
     </div>
   );
 }
+
 export function Navigation() {
   const {
-    navigation: {
-      project,
-      episode,
-      goHome,
-      open,
-      navigate,
-      openHappyWan,
-      openImages,
-    },
+    navigation: { project, episode, shot, open, navigate },
   } = useWorkspace();
+  if (!project) return null;
+  const choose = (id: string) => {
+    const next = project.Episodes.find((x) => x.ID === id);
+    if (next)
+      navigate([project.ID, id, next === episode ? shot.ID : next.Shots[0].ID]);
+  };
   return (
     <nav className={styles.navigation} aria-label="Проект">
-      <Button className={cx(shell.side, shell.mobile)} onClick={goHome}>
-        <ChevronLeft /> На главную
-      </Button>
       <div className={styles.project}>
         <ProjectSelect />
         <Button
@@ -53,42 +48,38 @@ export function Navigation() {
           <Plus size={16} />
         </Button>
       </div>
-      <ModeSwitch />
-      {project && (
-        <>
-          <div className={styles.navHeading}>
-            Серии
-            <Button
-              aria-label="Новая серия"
-              title="Новая серия"
-              onClick={() => open("episode")}
-            >
-              <Plus size={16} />
-            </Button>
-          </div>
-          <div className={styles.episodeList}>
-            {project.Episodes.map((x) => (
-              <Button
-                key={x.ID}
-                aria-current={episode === x ? "true" : undefined}
-                onClick={() => navigate([project.ID, x.ID, x.Shots[0].ID])}
-              >
-                <span>{x.Name}</span>
-                <small>{x.Shots.length}</small>
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
-      <div className={styles.navBottom}>
-        <Button onClick={openImages}>
-          <Image size={16} />
-          Картинки
+      <div className={styles.navHeading}>
+        <span>Серии</span>
+        <select
+          aria-label="Серия"
+          value={episode.ID}
+          onChange={(event) => choose(event.target.value)}
+        >
+          {project.Episodes.map((x) => (
+            <option key={x.ID} value={x.ID}>
+              {x.Name}
+            </option>
+          ))}
+        </select>
+        <Button
+          aria-label="Новая серия"
+          title="Новая серия"
+          onClick={() => open("episode")}
+        >
+          <Plus size={16} />
         </Button>
-        <Button onClick={openHappyWan}>
-          <Sparkles size={16} />
-          HappyWan <small>API</small>
-        </Button>
+      </div>
+      <div className={styles.episodeList}>
+        {project.Episodes.map((x) => (
+          <Button
+            key={x.ID}
+            aria-current={episode === x ? "true" : undefined}
+            onClick={() => choose(x.ID)}
+          >
+            <span>{x.Name}</span>
+            <small>{x.Shots.length}</small>
+          </Button>
+        ))}
       </div>
     </nav>
   );

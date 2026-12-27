@@ -11,7 +11,7 @@ export function Player() {
     navigation: { take, shot, open, pending, latest },
   } = useWorkspace();
   return (
-    <div role="region" aria-label="Просмотр кадра" className={styles.modalHero}>
+    <div role="region" aria-label="Просмотр кадра" className={styles.player}>
       {(take || (!pending && !latest?.Failed)) && (
         <Preview key={take?.ID || shot.ID} take={take} />
       )}

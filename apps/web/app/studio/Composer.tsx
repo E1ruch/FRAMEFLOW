@@ -9,10 +9,10 @@ import { PopoverMenu, type MenuOption } from "./PopoverMenu";
 import { moves } from "../dialogs/Camera";
 
 type MenuKind = "camera" | "format" | "model";
-export function Composer({ onRun }: { onRun: () => void }) {
+export function Composer() {
   const { model, draft, updateDraft } = useEditor();
   const {
-    navigation: { open, pending, shot, setViewedTake, modal },
+    navigation: { open, pending, shot, setViewedTake, panel },
     commands: { busy, send },
     data: { State: state, Models: models },
   } = useWorkspace();
@@ -23,7 +23,7 @@ export function Composer({ onRun }: { onRun: () => void }) {
     setMenu(undefined);
     if(restoreFocus) requestAnimationFrame(()=>anchor?.focus({preventScroll:true}));
   };
-  useEffect(()=>{setMenu(undefined);},[shot.ID,model.Kind,modal]);
+  useEffect(()=>{setMenu(undefined);},[shot.ID,model.Kind,panel]);
   const toggleMenu = (kind:MenuKind,anchor:HTMLButtonElement) => {
     setMenu(current=>current?.kind===kind ? undefined : {kind,anchor});
   };
@@ -54,7 +54,7 @@ export function Composer({ onRun }: { onRun: () => void }) {
   const disabled = !draft.Prompt.trim() || pending || busy || state.Available < model.Price;
   const run = () => {
     if (disabled) return;
-    closeMenu(false);onRun();
+    closeMenu(false);
     void send({Action:"run",Parent:shot.ID,Input:{...draft,Refs:model.Kind==="voice"?[]:draft.Refs}},setViewedTake);
   };
   return (
