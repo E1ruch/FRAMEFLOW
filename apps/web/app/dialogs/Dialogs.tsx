@@ -5,6 +5,7 @@ import { dialogTitles, type DialogName } from "../model/dialogs";
 import { useWorkspace } from "../model/workspace";
 
 import { ErrorNotice } from "../shared/Chrome";
+import { Player } from "../studio/Player";
 import { Navigation } from "../studio/Navigation";
 import { ProjectPicker, CreateForm } from "./Projects";
 import { ModelPicker, FormatPicker } from "./Settings";
@@ -24,6 +25,7 @@ const panels = {
   camera: Camera,
   format: FormatPicker,
   library: Library,
+  preview: Player,
   takes: Takes,
   wallet: Wallet,
   login: Login,
@@ -33,7 +35,7 @@ export function Dialogs({ name }: { name: DialogName }) {
   const { close } = useWorkspace();
   const Panel = panels[name];
   return (
-    <Modal title={dialogTitles[name]} close={close}>
+    <Modal title={dialogTitles[name]} close={close} wide={name === "preview"}>
       <ErrorNotice />
       <Panel />
     </Modal>

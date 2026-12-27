@@ -9,10 +9,12 @@ export function Modal({
   title,
   children,
   close,
+  wide = false,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -22,7 +24,7 @@ export function Modal({
   }, []);
   return (
     <dialog
-      className={styles.modal}
+      className={cx(styles.modal, wide && styles.wide)}
       aria-label={title}
       ref={ref}
       onCancel={close}

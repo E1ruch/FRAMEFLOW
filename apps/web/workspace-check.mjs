@@ -2,10 +2,15 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const base = process.env.FF_DEV_URL || "http://127.0.0.1:3000";
+const shots = Array.from({length:8},(_,i)=>({
+ ID:"h"+(i+1),Selected:"t"+(i+1),
+ Takes:[{ID:"t"+(i+1),File:(i+1)+"-wide.mp4",Input:{Model:"cinema",Prompt:"Тестовый кадр "+(i+1),Format:"wide",Refs:[]},Cost:30,Due:0,Failed:false}]
+}));
+shots.push({ID:"h9",Selected:"",Takes:[]});
 const state = {
   User: "mock@example.test", Users:["mock@example.test"], ID:"",
-  Models:[{ID:"cinema",Name:"Cinema Pro",Kind:"video",Price:30},{ID:"image",Name:"Frame Pro",Kind:"image",Price:12},{ID:"voice",Name:"Милена",Kind:"voice",Price:5}],
-  State:{ Revision:1,Available:1200,Reserved:0,Ledger:[],Projects:[{ID:"p1",Name:"Тестовый сериал",Episodes:[{ID:"e1",Name:"Серия 1",Shots:[{ID:"h1",Selected:"",Takes:[]},{ID:"h2",Selected:"",Takes:[]}]}]}] }
+  Models:[{ID:"cinema",Name:"Cinema Pro",Kind:"video",Price:30},{ID:"fast",Name:"Motion Fast",Kind:"video",Price:15},{ID:"image",Name:"Frame Pro",Kind:"image",Price:12},{ID:"voice",Name:"Милена",Kind:"voice",Price:5}],
+  State:{ Revision:1,Available:1200,Reserved:0,Ledger:[],Projects:[{ID:"p1",Name:"Тестовый сериал",Episodes:[{ID:"e1",Name:"Серия 1",Shots:shots}]}] }
 };
 let enabled=false, authenticated=false, jobs=[], submitted=0;
 const browser=await chromium.launch({channel:"chrome",headless:true});
@@ -17,6 +22,18 @@ try {
   const fulfill=(json,status=200)=>route.fulfill({status,json});
   if(path==="/api/state")return fulfill(state);
   if(/^\/api\/sample\/[1-8]$/.test(path))return route.fulfill({status:200,body:await readFile(new URL("../../fixtures/"+path.at(-1)+".jpg",import.meta.url)),contentType:"image/jpeg"});
+  if(path.startsWith("/api/file/"))return route.fulfill({status:200,body:await readFile(new URL("../../fixtures/1-wide.mp4",import.meta.url)),contentType:"video/mp4"});
+  if(path==="/api/command"&&request.method()==="POST"){
+    const cmd=request.postDataJSON();
+    if(cmd.Action==="shot"){shots.push({ID:"new-shot",Selected:"",Takes:[]});state.ID="new-shot";}
+    else if(cmd.Action==="run") {
+      const shot=shots.find(x=>x.ID===cmd.Parent);
+      const take={ID:"new-take",File:"1-wide.mp4",Input:cmd.Input,Cost:30,Due:0,Failed:false};
+      shot.Takes.push(take); shot.Selected=take.ID; state.ID=take.ID;
+    } else throw Error("Unexpected synthetic command "+cmd.Action);
+    state.State.Revision++;
+    return fulfill(state);
+  }
   if(!path.startsWith("/api/happywan/")) return route.abort();
   const endpoint=path.slice("/api/happywan/".length);
   if(endpoint==="config")return fulfill({enabled,authenticated,region:"eu-central-1"});
@@ -41,21 +58,104 @@ try {
  const click=(name)=>page.getByRole("button",{name,exact:true}).click();
  await page.getByRole("heading",{name:"Тестовый сериал"}).waitFor();
  await click("Продолжить");
- await page.getByRole("region",{name:"Просмотр кадра"}).waitFor();
- await page.getByLabel("Инспектор кадра").waitFor();
- await page.getByText("Последние дубли",{exact:true}).waitFor();
+ const grid=page.getByRole("group",{name:"Кадры серии"});
+ await grid.waitFor();
+ const dock=page.getByRole("region",{name:"Создание кадра"});
+ await dock.waitFor();
+ assert.equal(await page.getByLabel("Инспектор кадра").count(),0);
  const fit=async(width)=>{
   await page.setViewportSize({width,height:900});
   assert.ok(await page.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth),`horizontal overflow at ${width}`);
  };
- for(const width of [1440,1280,768,390]) await fit(width);
- await fit(1440);
- if(process.env.FF_WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/editor.png"});
- await click("Сетка кадров");
- await page.getByRole("group",{name:"Кадры серии"}).waitFor();
+ for(const width of [1440,1280,768,390,320]) {
+  await fit(width);
+  await grid.getByRole("button",{name:"Добавить кадр",exact:true}).scrollIntoViewIfNeeded();
+  const last=await grid.getByRole("button",{name:"Добавить кадр",exact:true}).boundingBox();
+  const bottom=await dock.boundingBox();
+  assert.ok(last.y+last.height <= bottom.y+1,`last card under dock at ${width}`);
+ }
+ for(const width of [1440,1280]) {
+  await fit(width);
+  await grid.getByRole("button",{name:"Кадр 1",exact:true}).scrollIntoViewIfNeeded();
+  if(process.env.FF_WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/studio-"+width+".png"});
+ }
  await click("Кадр 2");
- await page.getByRole("region",{name:"Просмотр кадра"}).waitFor();
- await page.getByLabel("Инспектор кадра").getByRole("button",{name:"HappyWan API",exact:true}).click();
+ assert.equal(await page.getByLabel("Описание кадра").inputValue(),"Тестовый кадр 2");
+ await click("Смотреть кадр 2");
+ await page.getByRole("dialog",{name:"Просмотр кадра"}).waitFor();
+ await page.locator("video").waitFor();
+ await page.keyboard.press("Escape");
+ await page.getByRole("dialog").waitFor({state:"detached"});
+ await click("История дублей");
+ await page.getByRole("dialog",{name:"История дублей"}).getByRole("button",{name:"Смотреть",exact:true}).click();
+ await page.getByRole("dialog",{name:"Просмотр кадра"}).waitFor();
+ await page.keyboard.press("Escape");
+ await click("Добавить кадр");
+ await grid.getByRole("button",{name:"Кадр 10",exact:true}).waitFor();
+ const prompt=page.getByLabel("Описание кадра");
+ await prompt.fill("В кадре @Ак");
+ await prompt.press("Enter");
+ await page.getByRole("button",{name:"Убрать материал Аки"}).waitFor();
+ await click("Убрать материал Аки");
+ assert.equal(await page.getByRole("button",{name:"Убрать материал Аки"}).count(),0);
+ const checkMenu=async(trigger,name,width)=>{
+  const menu=page.getByRole("menu",{name,exact:true});
+  await menu.waitFor();
+  assert.equal(await page.getByRole("menu").count(),1);
+  assert.equal(await page.getByRole("dialog").count(),0);
+  assert.equal(await trigger.getAttribute("aria-expanded"),"true");
+  const a=await trigger.boundingBox(),b=await menu.boundingBox();
+  assert.ok(b.y+b.height<=a.y-3,`menu not above trigger at ${width}: ${name}`);
+  assert.ok(b.x>=0&&b.x+b.width<=width&&b.y>=0,`clipped menu ${name} at ${width}`);
+  assert.ok(a.x<b.x+b.width&&b.x<a.x+a.width,`menu not horizontally anchored at ${width}: ${name}`);
+  return menu;
+ };
+ for(const width of [1440,1280,390,320]) {
+  await fit(width);
+  await prompt.fill("Сцена");
+  const camera=dock.getByRole("button",{name:"Камера",exact:true});
+  await camera.click();
+  let popup=await checkMenu(camera,"Движение камеры",width);
+  if(process.env.FF_WORKSPACE_SCREENSHOT&&width===1440)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/camera-1440.png"});
+  await page.keyboard.press("Escape");
+  await popup.waitFor({state:"detached"});
+  await camera.evaluate(el=>new Promise(resolve=>requestAnimationFrame(resolve)));
+  assert.equal(await camera.evaluate(el=>document.activeElement===el),true);
+  await camera.press("ArrowDown");
+  popup=await checkMenu(camera,"Движение камеры",width);
+  await page.keyboard.press("Enter");
+  await popup.waitFor({state:"detached"});
+  assert.match(await prompt.inputValue(),/Сцена\nКамера медленно приближается/);
+  const format=dock.getByRole("button",{name:/^\d+:\d+ · 5 с$/});
+  const oldFormat=await format.innerText();
+  await format.click();
+  popup=await checkMenu(format,"Формат видео",width);
+  if(process.env.FF_WORKSPACE_SCREENSHOT&&width===1280)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/format-1280.png"});
+  await popup.getByRole("menuitemradio",{checked:false}).click();
+  await popup.waitFor({state:"detached"});
+  assert.notEqual(await format.innerText(),oldFormat);
+  await format.click();
+  await checkMenu(format,"Формат видео",width);
+  const model=dock.getByRole("button",{name:/^(Cinema Pro|Motion Fast)$/});
+  const oldModel=await model.innerText();
+  await model.click();
+  popup=await checkMenu(model,"Модель",width);
+  if(process.env.FF_WORKSPACE_SCREENSHOT&&width===390)await page.screenshot({path:process.env.FF_WORKSPACE_SCREENSHOT+"/model-390.png"});
+  await popup.getByRole("menuitemradio",{checked:false}).click();
+  await popup.waitFor({state:"detached"});
+  assert.notEqual(await model.innerText(),oldModel);
+  await model.click();
+  popup=await checkMenu(model,"Модель",width);
+  await prompt.click({position:{x:4,y:4}});
+  await popup.waitFor({state:"detached"});
+  assert.equal(await page.getByRole("menu").count(),0);
+ }
+ await fit(1440);
+ await prompt.fill("Новый кадр");
+ await prompt.press("Control+Enter");
+ await grid.getByRole("button",{name:"Смотреть кадр 10",exact:true}).waitFor();
+ assert.equal(await prompt.inputValue(),"Новый кадр");
+ await page.getByRole("navigation",{name:"Проект"}).getByRole("button",{name:"HappyWan API",exact:true}).click();
  await page.getByRole("heading",{name:"Реальная генерация отключена"}).waitFor();
  assert.equal(submitted,0);
  enabled=true;

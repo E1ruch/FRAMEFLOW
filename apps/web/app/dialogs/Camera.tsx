@@ -8,7 +8,7 @@ import {
 import { Button } from "../ui";
 import { useEditor, useWorkspace } from "../model/workspace";
 
-const moves = [
+export const moves = [
   {
     label: "Наезд",
     text: "Камера медленно приближается к герою.",

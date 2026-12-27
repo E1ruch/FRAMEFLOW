@@ -15,11 +15,6 @@ export function EmptyShot() {
   const voice = model.Kind === "voice";
   return (
     <div className={styles.empty}>
-      <div className={styles.fan} aria-hidden="true">
-        {[2, 1, 8].map((n) => (
-          <img key={n} alt="" src={"/api/sample/" + n} />
-        ))}
-      </div>
       <h2>{voice ? "Что скажет герой?" : "Что в кадре?"}</h2>
       {!draft.Prompt.trim() ? (
         <Button

@@ -195,7 +195,9 @@ try {
   const input = (await request).postDataJSON().Input;
   assert.equal(input.Model, "light");
   assert.equal(input.Prompt, "Ночной\nпарк · Аниме");
+  await click("Просмотр выбранного кадра");
   await page.getByRole("img", { name: "Изображение кадра" }).waitFor();
+  await page.keyboard.press("Escape");
   assert.ok(
     await page
       .getByRole("img", { name: "Изображение кадра" })
@@ -259,6 +261,7 @@ try {
     .last()
     .click();
   await page.locator("video").waitFor();
+  await page.keyboard.press("Escape");
   await click("Frameflow — главная");
   for (const width of [1280, 768, 320, 360, 390]) await fit(width);
   await capture("home");
@@ -288,14 +291,13 @@ try {
   await click("Следующий кадр");
   await click("Предыдущий кадр");
   await click("Продолжить");
-  await page.getByRole("region", { name: "Просмотр кадра" }).waitFor();
+  await page.getByRole("group", { name: "Кадры серии" }).waitFor();
   await capture("studio");
-  await click("Сетка кадров");
   for (const width of [320, 360, 768, 1280, 1440, 360]) {
     await fit(width);
     const boxes = await page
       .getByRole("group", { name: "Кадры серии" })
-      .getByRole("button")
+      .getByRole("button", { name: /^(Кадр \d+|Добавить кадр)$/ })
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON()),
       );
@@ -314,8 +316,10 @@ try {
   await fit(1440);
   await capture("grid");
   await click("Кадр 3");
+  await click("Просмотр выбранного кадра");
   await page.locator("video").waitFor();
   await capture("editor");
+  await page.keyboard.press("Escape");
   await fit(390);
   await click("Меню");
   await page.keyboard.press("Escape");
@@ -323,11 +327,12 @@ try {
   await click("На главную");
   await click("Продолжить");
   await fit(1440);
+  await click("Просмотр выбранного кадра");
   assert.equal(
     await page
       .getByRole("region", { name: "Просмотр кадра" })
       .evaluate((el) => getComputedStyle(el).borderRadius),
-    "11px",
+    "8px",
   );
   assert.notEqual(
     await page
@@ -346,6 +351,7 @@ try {
   await click("Воспроизвести");
   await click("Пауза");
   const old = await page.locator("video").getAttribute("src");
+  await page.keyboard.press("Escape");
   await click("Профиль");
   await page.locator("select").selectOption({ index: 1 });
   await page.locator("dialog input").fill(process.env.DEMO_CODE);
@@ -408,7 +414,9 @@ try {
   await capture("empty");
   await fit(360);
   await capture("empty-mobile");
+  await click("Просмотр выбранного кадра");
   await click("Подставить пример");
+  await page.keyboard.press("Escape");
   assert.ok((await prompt.inputValue()).length > 0);
   await prompt.fill("В кадре @");
   await prompt.press("ArrowDown");
@@ -424,7 +432,7 @@ try {
     1,
   );
   await click("Камера");
-  await click("Наезд");
+  await page.getByRole("menuitem", { name: "Наезд", exact: true }).click();
   assert.match(await prompt.inputValue(), /^В кадре @Аки \nКамера/);
   await click("Убрать материал Аки");
   await prompt.fill("Ночной город");
@@ -442,8 +450,7 @@ try {
   await fit(360);
   await click("Готово");
   await click("Cinema Pro");
-  await page.getByText("Motion Fast").click();
-  await click("Сетка кадров");
+  await page.getByRole("menuitemradio", { name: /Motion Fast/ }).click();
   await page.route("**/api/state", offline);
   await page
     .getByRole("region", { name: "Создание кадра" })
@@ -458,6 +465,7 @@ try {
   await page.unroute("**/api/state", offline);
   await retry.waitFor({ state: "hidden" });
   await fit(360);
+  await click("Просмотр выбранного кадра");
   await page.locator("video").waitFor();
   const download = page.waitForEvent("download");
   await page.getByText("Скачать", { exact: true }).click();
@@ -465,7 +473,9 @@ try {
   assert.match(item.suggestedFilename(), /^E02-K002-V01-.*mp4$/);
   assert.equal(await item.failure(), null);
   await page.reload();
+  await click("Просмотр выбранного кадра");
   await page.locator("video").waitFor();
+  await page.keyboard.press("Escape");
   assert.equal(
     await page.getByLabel("Описание кадра").inputValue(),
     "Ночной город",
@@ -480,7 +490,9 @@ try {
     .getByRole("region", { name: "Создание кадра" })
     .getByRole("button", { name: /^Создать/ })
     .click();
+  await click("Просмотр выбранного кадра");
   await page.locator("audio").waitFor();
+  await page.keyboard.press("Escape");
   await click("Изображение");
   await page
     .getByRole("region", { name: "Создание кадра" })

@@ -9,6 +9,7 @@ export const dialogTitles = {
   models: "Выбор модели",
   camera: "Движение камеры",
   format: "Формат видео",
+  preview: "Просмотр кадра",
   takes: "История дублей",
   wallet: "Тестовый лимит",
   login: "Тестовый профиль",
