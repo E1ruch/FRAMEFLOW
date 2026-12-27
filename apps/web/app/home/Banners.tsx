@@ -77,13 +77,13 @@ export function Banners() {
         </section>
       )}
       <section className={cx(styles.spotlight, styles.launch)}>
-        <img className={styles.poster} src="/orbit.webp" alt="" />
+
         <div className={styles.featureCopy}>
           <div className={cx(layout.row, styles.eyebrow)}>
             <Sparkles />
-            Новый проект
+            Создание
           </div>
-          {project ? <h2>Новая история</h2> : <h1>Ваш первый сериал</h1>}
+          {project ? <h2>Новый сериал</h2> : <h1>Ваш первый сериал</h1>}
           <p>Начните с названия</p>
           <Button
             variant="primary"

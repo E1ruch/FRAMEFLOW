@@ -441,3 +441,34 @@
     margin: 10px 2px;
   }
 }
+
+/* Compact workspace dashboard; actual project previews, not promo banners. */
+.home { background: var(--background); padding: 0 24px 30px; }
+.home header { border-bottom: 1px solid var(--border); height: 64px; }
+.hub { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; padding: 0; max-width: 1500px; }
+.home main { padding-top: 20px; }
+.banners { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.spotlight, .spotlight:only-child { min-height: 168px; align-items: center; padding: 20px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.spotlight::after { border-radius: inherit; background: linear-gradient(90deg, #0d0e11ec 0%, #0d0e11a6 65%, #0d0e1166); box-shadow: none; }
+.launch::after { display: none; }
+.launch .eyebrow { color: var(--text-muted); }
+.featureCopy h1, .featureCopy h2 { font-size: 24px; letter-spacing: -.025em; }
+.featureCopy p, .metadata { color: #b6b8bf; font-size: 13px; }
+.featureCopy .cta { margin-top: 14px; border-radius: 8px; padding: 9px 14px; font-size: 13px; min-height: 36px; }
+.launch .cta { background: var(--control); color: var(--text); border: 1px solid var(--border-control); }
+.launch .cta:not(:disabled):hover { background: var(--surface-raised); color: var(--accent); }
+.paging { right: 12px; bottom: 14px; }
+.paging button { height: 32px; width: 32px; border-radius: 8px; }
+.startHeading, .episodeHeading { margin-top: 24px; font-size: 17px; }
+.episodeHeading h2 { font-size: 17px; }
+.quick { gap: 10px; }
+.quick button { padding: 12px; border-radius: 10px; background: var(--surface); box-shadow: none; }
+.quick span { height: 32px; width: 32px; border-radius: 8px; margin-bottom: 2px; }
+.quick span svg { height: 18px; width: 18px; }
+.quick b { font-size: 14px; }
+.quick small { font-size: 12px; }
+.episodeCards button, .still { border-radius: 10px; }
+.episodeCards .caption { font-size: 14px; margin: 8px 2px; }
+.homeHelp { background: var(--surface); box-shadow: none; border-radius: 9px; }
+@media (max-width: 1100px) { .hub { display: block; } .home { padding-inline: 14px; } .home header { height: auto; min-height: 64px; } }
+@media (max-width: 760px) { .banners { grid-template-columns: 1fr; } .spotlight, .spotlight:only-child { min-height: 154px; padding: 15px; } .launch:not(:only-child) { min-height: 116px; } .featureCopy h1, .featureCopy h2 { font-size: 22px; } }

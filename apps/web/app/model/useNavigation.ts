@@ -23,6 +23,7 @@ export function useNavigation(storageKey: string, projects: Project[]) {
 
   const current = resolveSelection(projects, selection, viewedId);
   const inImages = screen === "?image";
+  const inHappyWan = screen === "?happywan";
   const inStudio = screen === "?studio" && !!current.project;
   function show(next: string) {
     if (screen !== next) window.history.pushState(null, "", next || "/");
@@ -64,6 +65,8 @@ export function useNavigation(storageKey: string, projects: Project[]) {
     open,
     inStudio,
     inImages,
+    inHappyWan,
+    openHappyWan: () => show("?happywan"),
     openImages: () => show("?image"),
     goHome,
     navigate,

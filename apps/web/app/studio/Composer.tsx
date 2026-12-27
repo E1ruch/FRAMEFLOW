@@ -25,12 +25,25 @@ export function Composer({ onRun }: { onRun: () => void }) {
     commands: { busy, send },
     data: { State: state },
   } = useWorkspace();
+  const disabled = !draft.Prompt.trim() || pending || busy || state.Available < model.Price;
+  const run = () => {
+    if (disabled) return;
+    onRun();
+    void send({ Action: "run", Parent: shot.ID, Input: { ...draft, Refs: model.Kind === "voice" ? [] : draft.Refs } }, setViewedTake);
+  };
   return (
     <Card
       variant="panel"
       role="region"
       aria-label="Создание кадра"
       className={styles.composer}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.repeat ||
+          !(event.ctrlKey || event.metaKey) || event.key !== "Enter" ||
+          !(event.target instanceof HTMLTextAreaElement)) return;
+        event.preventDefault();
+        run();
+      }}
     >
       <div className={cx(layout.row, layout.spread, styles.toolbar)}>
         <SegmentedControl
@@ -84,26 +97,9 @@ export function Composer({ onRun }: { onRun: () => void }) {
         <Button
           variant="primary"
           className={styles.submit}
-          disabled={
-            !draft.Prompt.trim() ||
-            pending ||
-            busy ||
-            state.Available < model.Price
-          }
-          onClick={() => {
-            onRun();
-            void send(
-              {
-                Action: "run",
-                Parent: shot.ID,
-                Input: {
-                  ...draft,
-                  Refs: model.Kind === "voice" ? [] : draft.Refs,
-                },
-              },
-              setViewedTake,
-            );
-          }}
+          disabled={disabled}
+          title="Ctrl+Enter / Cmd+Enter"
+          onClick={run}
         >
           <Sparkles />
           {pending

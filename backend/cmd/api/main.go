@@ -58,7 +58,11 @@ func main() {
 	}
 	sessions := db.Cluster.Sessions
 	sessionKey := func(sid string) string { return "frameflow:" + prefix + "session:" + sid }
+	apiPort := number("API_PORT")
+	happy := happywanWeb(apiPort)
 	router := chi.NewRouter()
+	router.Handle("/api/happywan", happy)
+	router.Handle("/api/happywan/*", happy)
 	router.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -175,11 +179,12 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{"State": s, "ID": id, "Models": studio.Models, "User": users[uid], "Users": users})
 	})
-	addr := fmt.Sprintf("127.0.0.1:%d", number("API_PORT"))
+	addr := fmt.Sprintf("127.0.0.1:%d", apiPort)
 	log.Printf("Frameflow demo %s", addr)
 	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
 	stop, unsubscribe := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer unsubscribe()
+	go happy.Run(stop)
 	done := make(chan struct{})
 	go func() {
 		<-stop.Done()

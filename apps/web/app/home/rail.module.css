@@ -120,3 +120,15 @@
     box-shadow: none;
   }
 }
+
+/* Working navigation: flat, quiet, no storefront surfaces. */
+.rail { background: #141519; border: 1px solid var(--border); box-shadow: none; border-radius: 12px; padding: 8px; }
+.rail > div + div::before { margin: 8px 8px 4px; background: var(--border); }
+.rail button, .rail button:not([aria-current]) { min-height: 39px; border-radius: 8px; padding: 0 10px; font-size: 13px; font-weight: 500; justify-content: flex-start; }
+.rail button[aria-current="page"] { color: var(--accent); background: #293225; }
+.rail button[aria-current="page"] > svg { color: var(--accent); }
+.mode { margin-left: auto; font-size: 10px; font-weight: 650; color: var(--text-muted); background: #24252b; padding: 3px 6px; border-radius: 5px; }
+.rail .projectLink { padding-left: 18px !important; color: var(--text-muted); min-width: 0; min-height: 32px; }
+.projectLink span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.projectDot { background: #777a83; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+@media (max-width: 1100px) { .rail { border: 0; background: transparent; padding: 0; } }

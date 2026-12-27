@@ -83,6 +83,7 @@ export function Prompt() {
             setCursor(null);
         }}
         onClick={() => setCursor(null)}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (

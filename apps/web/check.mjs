@@ -327,7 +327,7 @@ try {
     await page
       .getByRole("region", { name: "Просмотр кадра" })
       .evaluate((el) => getComputedStyle(el).borderRadius),
-    "25px",
+    "11px",
   );
   assert.notEqual(
     await page

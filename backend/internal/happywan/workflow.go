@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -27,6 +28,7 @@ type Job struct {
 	LastPoll          time.Time `json:"last_poll,omitempty"`
 	Output            string    `json:"output,omitempty"`
 	UsageDuration     float64   `json:"usage_duration,omitempty"`
+	LastError         string    `json:"last_error,omitempty"`
 }
 
 func (j Job) Terminal() bool {
@@ -46,6 +48,19 @@ func (w *Workflow) clock() time.Time {
 	}
 	return time.Now().UTC()
 }
+func (w *Workflow) checkDir() error {
+	if w.Dir == "" {
+		return errors.New("journal directory required")
+	}
+	info, err := os.Lstat(w.Dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return errors.New("journal directory must be private (0700)")
+	}
+	return nil
+}
 func (w *Workflow) lock() (*os.File, error) {
 	if w.Dir == "" {
 		return nil, errors.New("journal directory required")
@@ -53,9 +68,8 @@ func (w *Workflow) lock() (*os.File, error) {
 	if err := os.MkdirAll(w.Dir, 0700); err != nil {
 		return nil, err
 	}
-	info, err := os.Lstat(w.Dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-		return nil, errors.New("journal directory must be private (0700)")
+	if err := w.checkDir(); err != nil {
+		return nil, err
 	}
 	f, err := os.OpenFile(filepath.Join(w.Dir, ".lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
@@ -132,13 +146,62 @@ func (w *Workflow) save(j Job) error {
 	}
 	return syncDir(w.Dir)
 }
+
+// Receipts are atomically replaced, so readers do not need the exclusive
+// submit/poll lock and remain responsive during a slow provider call.
 func (w *Workflow) Inspect(id string) (Job, error) {
-	f, err := w.lock()
-	if err != nil {
+	if err := w.checkDir(); err != nil {
 		return Job{}, err
 	}
-	defer release(f)
 	return w.read(id)
+}
+func (w *Workflow) List() ([]Job, error) {
+	jobs := []Job{}
+	if err := w.checkDir(); errors.Is(err, os.ErrNotExist) {
+		return jobs, nil
+	} else if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(w.Dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		j, err := w.read(strings.TrimSuffix(entry.Name(), ".json"))
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, j)
+	}
+	sort.Slice(jobs, func(i, j int) bool { return jobs[i].Created.After(jobs[j].Created) })
+	return jobs, nil
+}
+
+// OpenResult serves only the completed, local MP4 associated with a receipt.
+func (w *Workflow) OpenResult(id string) (*os.File, os.FileInfo, error) {
+	j, err := w.Inspect(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if j.Status != "succeeded" || j.Output != id+".mp4" {
+		return nil, nil, errors.New("result not ready")
+	}
+	path := filepath.Join(w.Dir, j.Output)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, errors.New("invalid result file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return f, info, nil
 }
 
 // Submit makes exactly one paid submission attempt. A durable "sending"
@@ -208,6 +271,7 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 	reply, err := w.Client.Submit(ctx, r)
 	if err != nil {
 		j.Status = "unknown"
+		j.LastError = "Отправка не подтверждена. Проверьте кабинет; не запускайте повторно."
 		j.RequestID = reply.RequestID
 		if e := w.save(j); e != nil {
 			return j, fmt.Errorf("submission unresolved; receipt preserved, save error: %w", e)
@@ -257,8 +321,13 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 	}
 	reply, err := w.Client.Poll(ctx, j.TaskID)
 	if err != nil {
+		j.LastError = "Не удалось обновить статус. Повторяем только получение статуса."
+		if e := w.save(j); e != nil {
+			return j, e
+		}
 		return j, err
 	}
+	j.LastError = ""
 	switch reply.Output.Status {
 	case "PENDING":
 		j.Status = "pending"
@@ -266,10 +335,12 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 		j.Status = "running"
 	case "FAILED":
 		j.Status = "failed"
+		j.LastError = "Провайдер завершил задачу с ошибкой. Проверьте кабинет."
 	case "CANCELED":
 		j.Status = "canceled"
 	case "UNKNOWN":
 		j.Status = "unknown"
+		j.LastError = "Статус задачи неизвестен. Проверьте кабинет; не запускайте повторно."
 	case "SUCCEEDED":
 		j.Status = "download_pending"
 		j.UsageDuration = reply.Usage.Duration
@@ -277,6 +348,10 @@ func (w *Workflow) Advance(ctx context.Context, id string) (Job, error) {
 			return j, err
 		}
 		if err = w.saveVideo(ctx, j.ID, reply.Output.VideoURL); err != nil {
+			j.LastError = "Результат готов, но файл не скачан. Повторяем получение без новой генерации."
+			if e := w.save(j); e != nil {
+				return j, e
+			}
 			return j, err
 		}
 		j.Output = j.ID + ".mp4"

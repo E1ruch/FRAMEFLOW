@@ -12,6 +12,7 @@ import { WorkspaceProvider, useWorkspace } from "./model/workspace";
 import { ImageStudio } from "./images/ImageStudio";
 import { Studio } from "./studio/Studio";
 import { Home } from "./home/Home";
+import { HappyWanWorkspace } from "./happywan/HappyWanWorkspace";
 import { Dialogs } from "./dialogs/Dialogs";
 
 export default function Page() {
@@ -51,19 +52,19 @@ function Session() {
 }
 function Workspace() {
   const {
-    navigation: { inStudio, inImages, modal },
+    navigation: { inStudio, inImages, inHappyWan, modal },
   } = useWorkspace();
   return (
     <div
       className={
-        inImages
+        inImages || inHappyWan
           ? undefined
           : inStudio
             ? shell.workspace
             : cx(shell.home, homeStyles.home)
       }
     >
-      {inImages ? <ImageStudio /> : inStudio ? <Studio /> : <Home />}
+      {inHappyWan ? <HappyWanWorkspace /> : inImages ? <ImageStudio /> : inStudio ? <Studio /> : <Home />}
       {modal && <Dialogs name={modal} />}
     </div>
   );

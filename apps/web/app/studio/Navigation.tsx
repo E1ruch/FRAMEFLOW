@@ -11,6 +11,7 @@ import {
   CircleHelp,
   Film,
   FolderOpen,
+  Sparkles,
 } from "lucide-react";
 import { tabs, groups } from "../model/catalog";
 import { selectedTake, cover } from "../model/media";
@@ -19,7 +20,7 @@ import { useWorkspace, useEditor } from "../model/workspace";
 export function Navigation() {
   const { setTab } = useEditor();
   const {
-    navigation: { project, episode, goHome, open, navigate },
+    navigation: { project, episode, goHome, open, navigate, openHappyWan, openImages },
   } = useWorkspace();
   return (
     <>
@@ -81,6 +82,12 @@ export function Navigation() {
         </>
       )}
       <div className={shell.bottom}>
+        <Button className={shell.side} onClick={openHappyWan}>
+          <Sparkles /> HappyWan <small>API</small>
+        </Button>
+        <Button className={shell.side} onClick={openImages}>
+          <Film /> Картинки
+        </Button>
         <Button className={shell.side} onClick={() => open("help")}>
           <CircleHelp />
           Как это работает

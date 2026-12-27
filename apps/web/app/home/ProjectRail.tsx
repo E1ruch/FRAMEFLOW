@@ -1,4 +1,4 @@
-import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { Sparkles } from "lucide-react";
 import { Button } from "../ui";
 import { useWorkspace, useEditor } from "../model/workspace";
 import styles from "./rail.module.css";
@@ -67,6 +67,9 @@ export function ProjectRail() {
   const {
     navigation: {
       inImages,
+      inHappyWan,
+      openHappyWan,
+      projects,
       goHome,
       openImages,
       open,
@@ -89,29 +92,22 @@ export function ProjectRail() {
           const home = name === "home";
           const action = home ? goHome : openImages;
           const label = home ? "Главная" : "Картинка";
-          return home === inImages ? (
-            <Button key={name} onClick={action}>
+          const active = !inHappyWan && (home ? !inImages : inImages);
+          return (
+            <Button key={name} onClick={action} aria-current={active ? "page" : undefined}>
               <Icon name={name} />
               {label}
             </Button>
-          ) : (
-            <GlassButton
-              key={name}
-              aria-current="page"
-              onClick={action}
-              size="lg"
-              icon={<Icon name={name} />}
-              iconPosition="start"
-              material="tinted"
-              className="rounded-2xl bg-[#34452a] text-(--accent) border-0 justify-start! px-3! gap-3!"
-            >
-              {label}
-            </GlassButton>
           );
         })}
         <Button onClick={createVideo}>
           <Icon name="video" />
           Видео
+        </Button>
+        <Button onClick={openHappyWan} aria-current={inHappyWan ? "page" : undefined}>
+          <Sparkles size={20} />
+          HappyWan
+          <small className={styles.mode}>API</small>
         </Button>
       </div>
       <div>
@@ -123,6 +119,12 @@ export function ProjectRail() {
           <Icon name="series" />
           <span>Мои сериалы</span>
         </Button>
+        {projects.map((p) => (
+          <Button className={styles.projectLink} key={p.ID} onClick={() => navigate([p.ID], true)} title={p.Name}>
+            <span className={styles.projectDot} aria-hidden="true" />
+            <span>{p.Name}</span>
+          </Button>
+        ))}
       </div>
     </nav>
   );

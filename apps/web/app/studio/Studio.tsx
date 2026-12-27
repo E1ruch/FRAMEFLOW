@@ -10,6 +10,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { num } from "../model/media";
+import { InspectorHistory } from "./InspectorHistory";
 import { useWorkspace } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
 import { Navigation } from "./Navigation";
@@ -20,7 +21,7 @@ import { Composer } from "./Composer";
 export function Studio() {
   const [grid, setGrid] = useState(false);
   const {
-    navigation: { open, episode, shot, shotNumber, modal },
+    navigation: { open, episode, shot, shotNumber, modal, openHappyWan },
   } = useWorkspace();
   return (
     <>
@@ -62,9 +63,23 @@ export function Studio() {
         </header>
         {!modal && <ErrorNotice />}
         <div className={styles.canvas}>
-          {!grid && <Player />}
-          <ShotStrip grid={grid} onSelect={() => setGrid(false)} />
-          <Composer onRun={() => setGrid(false)} />
+          <section className={styles.editorColumn} aria-label="Рабочая область">
+            <div className={styles.panelHeading}>
+              <span>{grid ? "Раскадровка" : "Предпросмотр"} <small>Демо</small></span>
+              <span>{episode.Shots.length} кадров</span>
+            </div>
+            {!grid && <Player />}
+            <div className={styles.timelineLabel}>Кадры серии</div>
+            <ShotStrip grid={grid} onSelect={() => setGrid(false)} />
+          </section>
+          <aside className={styles.inspector} aria-label="Инспектор кадра">
+            <div className={styles.panelHeading}>
+              <span>Генерация</span>
+              <Button className={styles.switchMode} onClick={openHappyWan}>HappyWan API <ChevronRight size={14} /></Button>
+            </div>
+            <Composer onRun={() => setGrid(false)} />
+            <InspectorHistory />
+          </aside>
         </div>
       </main>
     </>
