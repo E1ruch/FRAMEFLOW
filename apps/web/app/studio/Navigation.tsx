@@ -3,6 +3,7 @@ import styles from "./studio.module.css";
 import { Button } from "../ui";
 import {
   Plus,
+  Pencil,
   Film,
   Mic,
   ChevronDown,
@@ -53,6 +54,13 @@ export function Navigation() {
           <ChevronDown size={15} />
         </div>
         <Button
+          aria-label="Изменить сериал"
+          title="Переименовать или удалить сериал"
+          onClick={() => open("editProject")}
+        >
+          <Pencil size={15} />
+        </Button>
+        <Button
           aria-label="Создать сериал"
           title="Создать сериал"
           onClick={() => open("project")}
@@ -64,15 +72,26 @@ export function Navigation() {
         <span>Серии</span>
         <select
           aria-label="Серия"
-          value={episode.ID}
+          disabled={!episode}
+          value={episode?.ID || ""}
           onChange={(event) => choose(event.target.value)}
         >
+          {!episode && <option value="">Нет серий</option>}
           {project.Episodes.map((x) => (
             <option key={x.ID} value={x.ID}>
               {x.Name}
             </option>
           ))}
         </select>
+        {episode && (
+          <Button
+            aria-label="Изменить серию"
+            title="Переименовать или удалить выбранную серию"
+            onClick={() => open("editEpisode")}
+          >
+            <Pencil size={15} />
+          </Button>
+        )}
         <Button
           aria-label="Новая серия"
           title="Новая серия"

@@ -113,3 +113,8 @@
 @media(prefers-reduced-motion:reduce){.track::after{animation:none;margin:auto}}
 .shotCard .frameNumber {z-index:1}
 @media(max-width:440px){.progress{font-size:11px;gap:6px;padding-top:12px}}
+
+.project > span, .navHeading > span { margin-right:auto; }
+@media(max-width:600px){
+  .mobileNav .navigation { grid-template-columns:minmax(0,1fr); gap:4px; }
+}

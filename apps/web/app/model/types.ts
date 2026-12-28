@@ -35,6 +35,9 @@ export type ResponseData = {
 export type Command =
   | { Action: "login"; Email: string; Code: string }
   | { Action: "project" | "episode"; Name: string; Parent: string }
-  | { Action: "shot"; Parent: string }
+  | { Action: "renameProject"; Parent: string; Name: string }
+  | { Action: "renameEpisode"; Parent: string; Episode: string; Name: string }
+  | { Action: "deleteEpisode"; Parent: string; Episode: string }
+  | { Action: "deleteProject" | "shot"; Parent: string }
   | { Action: "run"; Count?: number; Parent: string; Input: Input }
-  | { Action: "select"; Parent: string; Take: string };
+  | { Action: "select" | "deleteTake"; Parent: string; Take: string };

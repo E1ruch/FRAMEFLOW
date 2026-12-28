@@ -9,6 +9,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -61,7 +62,8 @@ type State struct {
 	Revision            int
 }
 type Command struct {
-	Count                      int `json:"Count,omitempty"`
+	Episode                    string `json:"Episode,omitempty"`
+	Count                      int    `json:"Count,omitempty"`
 	Action, Parent, Name, Take string
 	Input                      Input
 }
@@ -113,15 +115,85 @@ func (s *State) shot(k string) *Shot {
 	}
 	return nil
 }
+
+var errGenerating = errors.New("Дождитесь завершения генерации перед удалением")
+
+func checkIdle(episodes []Episode) error {
+	for _, e := range episodes {
+		for _, h := range e.Shots {
+			for _, t := range h.Takes {
+				if t.Due != 0 {
+					return errGenerating
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func (s *State) apply(c Command, delay time.Duration) (string, error) {
 	missing := errors.New("Объект не найден")
 	name := strings.TrimSpace(c.Name)
-	if c.Action == "project" || c.Action == "episode" {
+	if c.Action == "project" || c.Action == "episode" || c.Action == "renameEpisode" || c.Action == "renameProject" {
 		if name == "" || utf8.RuneCountInString(name) > 100 {
 			return "", errors.New("Введите название до 100 символов")
 		}
 	}
 	switch c.Action {
+	case "renameProject", "deleteProject", "renameEpisode", "deleteEpisode":
+		for i, p := range s.Projects {
+			if p.ID != c.Parent {
+				continue
+			}
+			switch c.Action {
+			case "renameProject":
+				s.Projects[i].Name = name
+				return p.ID, nil
+			case "deleteProject":
+				if err := checkIdle(p.Episodes); err != nil {
+					return "", err
+				}
+				s.Projects = slices.Delete(s.Projects, i, i+1)
+				return p.ID, nil
+			}
+			for j, e := range p.Episodes {
+				if e.ID != c.Episode {
+					continue
+				}
+				if c.Action == "renameEpisode" {
+					p.Episodes[j].Name = name
+				} else {
+					if err := checkIdle(p.Episodes[j : j+1]); err != nil {
+						return "", err
+					}
+					s.Projects[i].Episodes = slices.Delete(p.Episodes, j, j+1)
+				}
+				return e.ID, nil
+			}
+		}
+	case "deleteTake":
+		h := s.shot(c.Parent)
+		if h == nil {
+			return "", missing
+		}
+		for i, t := range h.Takes {
+			if t.ID != c.Take {
+				continue
+			}
+			if t.Due != 0 {
+				return "", errGenerating
+			}
+			h.Takes = slices.Delete(h.Takes, i, i+1)
+			if h.Selected == t.ID {
+				h.Selected = ""
+				for _, other := range h.Takes {
+					if other.Due == 0 && !other.Failed && !strings.HasSuffix(other.File, ".mp3") {
+						h.Selected = other.ID
+					}
+				}
+			}
+			return t.ID, nil
+		}
 	case "project":
 		p := project(name)
 		s.Projects = append(s.Projects, p)

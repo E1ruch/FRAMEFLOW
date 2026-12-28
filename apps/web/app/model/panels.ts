@@ -1,4 +1,6 @@
 export const panelTitles = {
+  editProject: "Изменить сериал",
+  editEpisode: "Изменить серию",
   project: "Новый сериал",
   episode: "Новая серия",
   library: "Материалы",

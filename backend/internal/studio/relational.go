@@ -3,6 +3,9 @@ package studio
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -91,10 +94,10 @@ func load(ctx context.Context, tx pgx.Tx, profile, key string) (*State, error) {
 			return nil, err
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT p.id,p.name,e.id,e.name,h.id FROM studio.projects p
- JOIN studio.episodes e ON e.profile=p.profile AND e.project_id=p.id
- JOIN studio.shots h ON h.profile=e.profile AND h.episode_id=e.id
- WHERE p.profile=$1 ORDER BY p.position,e.position,h.position`, profile)
+	rows, err := tx.Query(ctx, `SELECT p.id,p.name,COALESCE(e.id,''),COALESCE(e.name,''),COALESCE(h.id,'') FROM studio.projects p
+ LEFT JOIN studio.episodes e ON NOT e.deleted AND e.profile=p.profile AND e.project_id=p.id
+ LEFT JOIN studio.shots h ON h.profile=e.profile AND h.episode_id=e.id
+ WHERE p.profile=$1 AND NOT p.deleted ORDER BY p.position,e.position,h.position`, profile)
 	if err != nil {
 		return nil, err
 	}
@@ -105,9 +108,12 @@ func load(ctx context.Context, tx pgx.Tx, profile, key string) (*State, error) {
 			return nil, err
 		}
 		if len(s.Projects) == 0 || s.Projects[len(s.Projects)-1].ID != pid {
-			s.Projects = append(s.Projects, Project{ID: pid, Name: pname})
+			s.Projects = append(s.Projects, Project{ID: pid, Name: pname, Episodes: []Episode{}})
 		}
 		p := &s.Projects[len(s.Projects)-1]
+		if eid == "" {
+			continue
+		}
 		if len(p.Episodes) == 0 || p.Episodes[len(p.Episodes)-1].ID != eid {
 			p.Episodes = append(p.Episodes, Episode{ID: eid, Name: ename})
 		}
@@ -127,7 +133,7 @@ func load(ctx context.Context, tx pgx.Tx, profile, key string) (*State, error) {
 	}
 	rows, err = tx.Query(ctx, `SELECT j.shot_id,j.id,COALESCE(t.file_name,j.sample_file),j.cost,j.due_ms,j.status='failed',COALESCE(t.selected,false),
  j.model,j.prompt,j.format,ARRAY(SELECT sample_id FROM studio.job_inputs WHERE profile=j.profile AND job_id=j.id ORDER BY position)
- FROM studio.jobs j LEFT JOIN studio.takes t ON t.profile=j.profile AND t.job_id=j.id WHERE j.profile=$1 ORDER BY j.shot_id,j.position`, profile)
+ FROM studio.jobs j LEFT JOIN studio.takes t ON t.profile=j.profile AND t.job_id=j.id WHERE j.profile=$1 AND NOT j.deleted AND j.shot_id=ANY($2) ORDER BY j.shot_id,j.position`, profile, slices.Collect(maps.Keys(shots)))
 	if err != nil {
 		return nil, err
 	}
@@ -202,15 +208,42 @@ func (db *Store) postgres(user, key string, cmd *Command) (*State, string, error
 	}
 	if modified {
 		b := changes{profile: profile}
+		// Deleted rows retain their positions for history and ledger references.
+		var position int
 		switch cmd.Action {
 		case "project":
+			err = tx.QueryRow(ctx, "SELECT COALESCE(MAX(position),-1)+1 FROM studio.projects WHERE profile=$1", profile).Scan(&position)
+		case "episode":
+			err = tx.QueryRow(ctx, "SELECT COALESCE(MAX(position),-1)+1 FROM studio.episodes WHERE profile=$1 AND project_id=$2", profile, cmd.Parent).Scan(&position)
+		case "run":
+			err = tx.QueryRow(ctx, "SELECT COALESCE(MAX(position),-1)+1 FROM studio.jobs WHERE profile=$1 AND shot_id=$2", profile, cmd.Parent).Scan(&position)
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		switch cmd.Action {
+		case "renameProject":
+			b.Queue("UPDATE studio.projects SET name=$3 WHERE profile=$1 AND id=$2", profile, result, strings.TrimSpace(cmd.Name))
+		case "renameEpisode":
+			b.Queue("UPDATE studio.episodes SET name=$3 WHERE profile=$1 AND id=$2", profile, result, strings.TrimSpace(cmd.Name))
+		case "deleteProject":
+			b.Queue("UPDATE studio.projects SET deleted=true WHERE profile=$1 AND id=$2", profile, result)
+		case "deleteEpisode":
+			b.Queue("UPDATE studio.episodes SET deleted=true WHERE profile=$1 AND id=$2", profile, result)
+		case "deleteTake":
+			b.Queue("UPDATE studio.jobs SET deleted=true WHERE profile=$1 AND id=$2", profile, result)
+			b.Queue("UPDATE studio.takes SET selected=false WHERE profile=$1 AND job_id=$2", profile, result)
+			if selected := s.shot(cmd.Parent).Selected; selected != "" {
+				b.Queue("UPDATE studio.takes SET selected=true WHERE profile=$1 AND job_id=$2", profile, selected)
+			}
+		case "project":
 			i := len(s.Projects) - 1
-			b.project(s.Projects[i], i)
+			b.project(s.Projects[i], position)
 		case "episode", "shot":
 			for _, p := range s.Projects {
 				if cmd.Action == "episode" && p.ID == cmd.Parent {
 					i := len(p.Episodes) - 1
-					b.episode(p.ID, p.Episodes[i], i)
+					b.episode(p.ID, p.Episodes[i], position)
 				}
 				if cmd.Action == "shot" {
 					for _, e := range p.Episodes {
@@ -229,7 +262,7 @@ func (db *Store) postgres(user, key string, cmd *Command) (*State, string, error
 			count := max(1, cmd.Count)
 			for slot := 0; slot < count; slot++ {
 				i := len(h.Takes) - count + slot
-				b.job(h.ID, h.Takes[i], i, false, slot)
+				b.job(h.ID, h.Takes[i], position+slot, false, slot)
 				b.entry(s.Ledger[len(s.Ledger)-count+slot])
 			}
 			b.Queue("UPDATE studio.wallets SET available=$2,reserved=$3 WHERE profile=$1", profile, s.Available, s.Reserved)

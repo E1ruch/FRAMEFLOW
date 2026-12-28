@@ -4,6 +4,7 @@
 
 ## Текущая цель — личная студия (D18)
 
+- [x] FF-UI14 Переименовывать и удалять сериалы и серии, удалять отдельные дубли. Прошли [Chrome с заглушками](../../apps/web/workspace-check.mjs), [проверка доступа](../../backend/cmd/api/accounts_test.go) и [проверки дерева в PostgreSQL](../../backend/internal/studio/edit_test.go), включая повтор и выбор основного дубля.
 - [x] FF-UI13 Отображать этапы в кадре, автоматически сохранять ролик и выбирать новый основной дубль. Прошли [Chrome](../../apps/web/byok-check.mjs), [PostgreSQL и Redis](../../backend/cmd/api/byok_integration_test.go) и [проверка повтора после тайм-аута](../../backend/internal/happywan/openrouter_test.go). Внешний провайдер заменён заглушкой.
 - [x] FF-UI12 Автоматическая цена, запуск из панели, короткие имена с иконками и баланс OpenRouter. [Chrome](../../apps/web/byok-check.mjs), [фото](../../apps/web/characters-check.mjs), [API](../../backend/cmd/api/byok_test.go) на заглушках. Проверка реальных списаний остаётся открытой.
 - [x] FF-UI11 Передавать фотографии персонажей и локаций в видеогенерацию после подтверждения. Проверены [сценарии Chrome](../../apps/web/characters-check.mjs) и [запросы к заглушкам провайдеров](../../backend/internal/happywan/references_test.go). Визуальная проверка двух платных генераций остаётся открытой.

@@ -18,8 +18,13 @@ func (db *Store) QueueVideo(ctx context.Context, account, shot, id, model, promp
 	}
 	defer tx.Rollback(ctx)
 	var position int
-	if err = tx.QueryRow(ctx, `SELECT 1 FROM studio.profiles p JOIN studio.shots s ON s.profile=p.id
- WHERE p.id=$1 AND s.id=$2 FOR UPDATE OF p`, profile, shot).Scan(&position); err != nil {
+	if _, err = tx.Exec(ctx, "SELECT id FROM studio.profiles WHERE id=$1 FOR UPDATE", profile); err != nil {
+		return err
+	}
+	if err = tx.QueryRow(ctx, `SELECT 1 FROM studio.shots s
+ JOIN studio.episodes e ON e.profile=s.profile AND e.id=s.episode_id
+ JOIN studio.projects p ON p.profile=e.profile AND p.id=e.project_id
+ WHERE s.profile=$1 AND s.id=$2 AND NOT e.deleted AND NOT p.deleted`, profile, shot).Scan(&position); err != nil {
 		return err
 	}
 	if err = tx.QueryRow(ctx, "SELECT COALESCE(MAX(position),-1)+1 FROM studio.jobs WHERE profile=$1 AND shot_id=$2", profile, shot).Scan(&position); err != nil {

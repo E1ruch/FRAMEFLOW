@@ -234,3 +234,8 @@
     aspect-ratio: 1.2;
   }
 }
+
+.body .remove, .take .remove { color: #b42318; margin-top: 6px; }
+.body .remove:hover, .take .remove:hover { background: #fff1ef; }
+.footer .confirm { background: #b42318; color: white; }
+.footer .confirm:hover { background: #912018; }

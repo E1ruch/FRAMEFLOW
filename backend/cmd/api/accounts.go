@@ -389,7 +389,7 @@ func (a *accountsAPI) studio(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch cmd.Action {
-		case "project", "episode", "shot", "select":
+		case "project", "episode", "shot", "select", "renameProject", "renameEpisode", "deleteProject", "deleteEpisode", "deleteTake":
 		default:
 			accountError(w, 403, "Операция пока недоступна")
 			return

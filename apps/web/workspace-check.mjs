@@ -400,6 +400,71 @@ try {
  assert.equal(await projects.inputValue(),"p2");
  assert.equal(await page.locator("dialog").count(),0);
  await fit(320);
+ const current=state.State.Projects[0];
+ await page.route("**/api/command",async route=>{
+   const cmd=route.request().postDataJSON();
+   if(cmd.Action==="deleteTake"){
+     const shot=shots.find(h=>h.ID===cmd.Parent);
+     assert.equal(shot.Selected,cmd.Take);
+     shot.Selected="";
+     shot.Takes=[];
+   }else{
+     assert.equal(cmd.Parent,current.ID);
+     if(cmd.Action==="renameProject")current.Name=cmd.Name;
+     else if(cmd.Action==="deleteProject")state.State.Projects.shift();
+     else {
+       assert.equal(cmd.Episode,"e2");
+       if(cmd.Action==="renameEpisode")current.Episodes[0].Name=cmd.Name;
+       else if(cmd.Action==="deleteEpisode")current.Episodes=[];
+       else throw Error(cmd.Action);
+     }
+   }
+   state.State.Revision++;
+   return route.fulfill({json:state});
+ });
+ await click("Изменить сериал");
+ await title.fill("Новый сезон");
+ await page.route("**/api/command",r=>r.abort(),{times:1});
+ await title.press("Enter");
+ await modal.getByRole("alert").waitFor();
+ assert.equal(await title.inputValue(),"Новый сезон");
+ await title.press("Enter");
+ await modal.waitFor({state:"detached"});
+ assert.equal(await projects.locator("option:checked").textContent(),"Новый сезон");
+ await click("Изменить серию");
+ await title.fill("Финал");
+ await click("Сохранить");
+ await modal.waitFor({state:"detached"});
+ assert.equal(await page.getByRole("combobox",{name:"Серия",exact:true}).locator("option:checked").textContent(),"Финал");
+ await click("Изменить серию");
+ await click("Удалить серию");
+ await click("Отмена");
+ assert.equal(await title.inputValue(),"Финал");
+ await click("Удалить серию");
+ await click("Удалить");
+ await page.getByText("В сериале пока нет серий").waitFor();
+ await page.reload();
+ await page.getByText("В сериале пока нет серий").waitFor();
+ await click("Изменить сериал");
+ await click("Удалить сериал");
+ await click("Удалить");
+ await grid.waitFor();
+ assert.equal(await projects.inputValue(),"p1");
+ await click("История дублей");
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Удалить дубль 01"}).click();
+ await page.getByText("У кадра пока нет дублей.").waitFor();
+ await fit(320);
+ await page.setViewportSize({width:1440,height:900});
+ await page.route("**/api/command",async route=>{
+   assert.deepEqual(route.request().postDataJSON(),{Action:"deleteProject",Parent:"p1"});
+   state.State.Projects=[];
+   await route.fulfill({json:state});
+ },{times:1});
+ await click("Изменить сериал");
+ await click("Удалить сериал");
+ await click("Удалить");
+ await page.getByRole("heading",{name:"Ваш первый сериал"}).waitFor();
  assert.deepEqual(errors,[]);
  console.log("Workspace mock check OK: editor entry, create, retry, project switch, editor, widths, provider disabled/owner gate, catalog caps, provider switching, local draft, quote invalidation, confirmed submit once, recovery, status, download, logout.");
 } finally { await browser.close(); }

@@ -2,7 +2,7 @@ import { fromTake } from "../model/graphics";
 import layout from "../ui/layout.module.css";
 import styles from "./dialogs.module.css";
 import { Button, Card, DownloadLink, cx } from "../ui";
-import { Download } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { num, download, stage } from "../model/media";
 import { useWorkspace, useEditor } from "../model/workspace";
 
@@ -10,7 +10,7 @@ export function Takes() {
   const { updateDraft } = useEditor();
   const {
     navigation: { shot, setViewedTake, open },
-    commands: { send },
+    commands: { send, busy, sending },
     data,
     legacy,
     close,
@@ -84,6 +84,32 @@ export function Takes() {
                 <Download />
               </DownloadLink>
             </div>
+          )}
+          {!x.Due && (
+            <Button
+              className={styles.remove}
+              disabled={busy}
+              aria-label={"Удалить дубль " + num(i + 1)}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Удалить дубль " +
+                      num(i + 1) +
+                      " из кадра? Вернуть его в редакторе не получится.",
+                  )
+                )
+                  return;
+                send(
+                  { Action: "deleteTake", Parent: shot.ID, Take: x.ID },
+                  () => open("takes"),
+                );
+              }}
+            >
+              <Trash2 size={15} />
+              {sending?.Action === "deleteTake" && sending.Take === x.ID
+                ? "Удаляем…"
+                : "Удалить"}
+            </Button>
           )}
         </Card>
       )).reverse()}

@@ -13,6 +13,7 @@ import {
   X,
   Clapperboard,
   FolderPlus,
+  Pencil,
   LibraryBig,
   UserRound,
   Coins,
@@ -27,7 +28,7 @@ import { Navigation, ModeSwitch } from "./Navigation";
 import { ShotStrip } from "./ShotStrip";
 import { Composer } from "./Composer";
 import { Player } from "./Player";
-import { CreateForm } from "../dialogs/Projects";
+import { CreateForm, EditForm } from "../dialogs/Projects";
 import { Library } from "../dialogs/Library";
 import { Takes } from "../dialogs/Takes";
 import { Wallet, Login, Help } from "../dialogs/AccountDialogs";
@@ -35,6 +36,8 @@ import { Wallet, Login, Help } from "../dialogs/AccountDialogs";
 const Video = dynamic(() => import("../happywan/HappyWanWorkspace").then(module => module.HappyWanWorkspace), { ssr: false });
 
 const panels = {
+  editProject: EditForm,
+  editEpisode: EditForm,
   project: CreateForm,
   episode: CreateForm,
   library: Library,
@@ -46,6 +49,8 @@ const panels = {
 };
 
 const icons = {
+  editProject: Pencil,
+  editEpisode: Pencil,
   project: FolderPlus,
   episode: Clapperboard,
   library: LibraryBig,
@@ -175,20 +180,20 @@ export function Studio() {
       </aside>
       <main className={cx(shell.main, styles.main)}>
         <header className={cx(shell.header, styles.header)}>
-          {project ? (
+          {episode ? (
             <div className={styles.crumb}>
               <b>Кадр {num(shotNumber)}</b>
             </div>
           ) : (
             <strong>Frameflow</strong>
           )}
-          {project && <ModeSwitch />}
+          {episode && <ModeSwitch />}
           <Account />
         </header>
         <div className={styles.mobileNav}>
           <Navigation />
         </div>
-        {project && (
+        {episode && (
           <div
             role="group"
             aria-label="Рабочая область"
@@ -219,30 +224,43 @@ export function Studio() {
         )}
         {!modal && <ErrorNotice />}
         <div className={styles.viewport} key={view}>
-          {view ? (
+          {view && episode ? (
             <EditorPanel name={view} />
-          ) : project ? (
+          ) : episode ? (
             <div className={styles.gridSurface}>
               <ShotStrip />
             </div>
           ) : (
             <div className={styles.panel}>
-              <h1>Ваш первый сериал</h1>
-              <p>Первая серия и первый кадр появятся автоматически.</p>
-              <Button variant="primary" onClick={() => open("project")}>
-                <Plus />
-                Создать сериал
-              </Button>
+              {project ? (
+                <>
+                  <h1>В сериале пока нет серий</h1>
+                  <Button variant="primary" onClick={() => open("episode")}>
+                    <Plus />Создать серию
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <h1>Ваш первый сериал</h1>
+                  <p>Первая серия и первый кадр появятся автоматически.</p>
+                  <Button variant="primary" onClick={() => open("project")}>
+                    <Plus />
+                    Создать сериал
+                  </Button>
+                </>
+              )}
             </div>
           )}
         </div>
-        {project && (
+        {episode && (
           <div className={styles.dock}>
             <Composer onVideo={setScene} />
           </div>
         )}
       </main>
-      {modal && <StudioDialog key={modal} name={modal} />}
+      {modal && (modal !== "editEpisode" || episode) && (modal !== "editProject" || project) && (
+        <StudioDialog key={modal === "editEpisode" ? episode.ID : modal === "editProject" ? project.ID : modal} name={modal} />
+      )}
     </>
   );
 }

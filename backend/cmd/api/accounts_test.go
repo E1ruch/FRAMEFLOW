@@ -135,6 +135,12 @@ func TestAccountRegistrationAndOwnership(t *testing.T) {
 	if r = accountRequest(studioHandler, "POST", "/api/command", `{"Action":"episode","Parent":"`+project+`","Name":"Other"}`, second); r.Code != 409 {
 		t.Fatal("cross-account write", r.Code, r.Body.String())
 	}
+	if r = accountRequest(studioHandler, "POST", "/api/command", `{"Action":"deleteProject","Parent":"`+project+`"}`, second); r.Code != 409 {
+		t.Fatal("cross-account deletion", r.Code, r.Body.String())
+	}
+	if r = accountRequest(studioHandler, "GET", "/api/state", "", first); r.Code != 200 || !strings.Contains(r.Body.String(), "Private A") {
+		t.Fatal("owner lost project", r.Code)
+	}
 	if r = accountRequest(studioHandler, "POST", "/api/command", `{"Action":"run"}`, first); r.Code != 403 {
 		t.Fatal("fake generation enabled", r.Code)
 	}
