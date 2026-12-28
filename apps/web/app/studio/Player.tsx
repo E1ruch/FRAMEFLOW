@@ -42,7 +42,7 @@ export function Player() {
       {latest?.Failed && !pending && sendingShot !== shot.ID && (
         <div role="status" className={styles.status}>
           {latest.VideoStatus
-            ? "Не удалось создать видео."
+            ? latest.File.endsWith(".wav") ? "Не удалось озвучить реплику." : "Не удалось создать видео."
             : "Ошибка генерации. Резерв возвращён."}
         </div>
       )}

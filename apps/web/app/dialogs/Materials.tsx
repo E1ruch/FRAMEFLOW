@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useEditor } from "../model/workspace";
 import { photoLimit, readPhoto, type Material } from "../model/materials";
+import { VoicePicker } from "./VoicePicker";
+import { findVoice } from "../model/voices";
 import { Portrait } from "../shared/Portrait";
 import { Button, Input, TextArea } from "../ui";
 import styles from "./materials.module.css";
@@ -120,6 +122,7 @@ export function Materials({ location }: { location: boolean }) {
             {!visible.length && <p role="status">Ничего не найдено</p>}
             {visible.map((item) => {
               const selected = ids.has(item.id);
+              const voice = !location && findVoice(item.voiceId);
               return (
                 <div key={item.id} className={styles.row}>
                   <Button
@@ -133,6 +136,7 @@ export function Materials({ location }: { location: boolean }) {
                     </span>
                     <span className={styles.info}>
                       <strong>{item.name}</strong>
+                      {voice && <small>Голос · {voice.name}</small>}
                       {item.description && <small>{item.description}</small>}
                     </span>
                     <span className={styles.mark}>
@@ -370,6 +374,13 @@ function MaterialForm({
           onChange={(e) => edit({ ...item, description: e.target.value })}
         />
       </label>
+      {!location && (
+        <VoicePicker
+          value={item.voiceId}
+          disabled={processing}
+          onChange={(voiceId) => edit({ ...item, voiceId })}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       <div className={dialog.footer}>
         <Button

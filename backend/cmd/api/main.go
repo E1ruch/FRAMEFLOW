@@ -87,6 +87,7 @@ func main() {
 	router.Handle("/api/auth/*", http.HandlerFunc(accounts.auth))
 	byok := configuredBYOK(accounts, db)
 	router.Handle("/api/account/openrouter", http.HandlerFunc(byok.settings))
+	router.Handle("/api/speech/*", http.HandlerFunc(byok.speech))
 	router.Handle("/api/video/*", http.HandlerFunc(byok.video))
 	router.Handle("/api/happywan", accounts.owner(happy))
 	router.Handle("/api/happywan/*", accounts.owner(happy))

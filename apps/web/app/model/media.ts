@@ -3,10 +3,13 @@ import { type Take, type Shot } from "./types";
 export const num = (n: number) => String(n).padStart(2, "0");
 export const selectedTake = (s: Shot) =>
   s.Takes.find((t) => t.ID === s.Selected);
+export const isSpeech = (t: Take) => t.File.endsWith(".wav");
 export const file = (t: Take) =>
-  t.VideoStatus
-    ? "/api/video/jobs/" + encodeURIComponent(t.ID) + "/file"
-    : "/api/file/" + t.ID;
+  isSpeech(t)
+    ? "/api/speech/files/" + encodeURIComponent(t.ID)
+    : t.VideoStatus
+      ? "/api/video/jobs/" + encodeURIComponent(t.ID) + "/file"
+      : "/api/file/" + t.ID;
 export const download = (t: Take) =>
   file(t) + (t.VideoStatus ? "?download=1" : "?download");
 export function stage(status?: string) {

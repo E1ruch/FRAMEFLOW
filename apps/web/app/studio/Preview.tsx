@@ -5,7 +5,7 @@ import { Button, cx } from "../ui";
 import { useRef, useState } from "react";
 import { Maximize, Play, Pause, AudioLines } from "lucide-react";
 import { type Take } from "../model/types";
-import { num, file, cover } from "../model/media";
+import { num, file, cover, isSpeech } from "../model/media";
 
 export function Preview({ take }: { take?: Take }) {
   const [duration, setDuration] = useState(take?.VideoStatus ? 0 : 5);
@@ -19,11 +19,11 @@ export function Preview({ take }: { take?: Take }) {
     return (
       <img className={styles.media} src={file(take)} alt="Изображение кадра" />
     );
-  if (take.File.endsWith("mp3"))
+  if (isSpeech(take) || take.File.endsWith("mp3"))
     return (
       <div className={styles.placeholder}>
         <AudioLines size={42} />
-        Тестовая реплика · Милена
+        {isSpeech(take) ? "Реплика · " + take.Input.Model : "Тестовая реплика · Милена"}
         <audio controls src={file(take)} />
       </div>
     );

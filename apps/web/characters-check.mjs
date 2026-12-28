@@ -46,6 +46,8 @@ try {
       ],
     },
   };
+  const speechRequests = [];
+  const previews = [];
   let quote,
     submission,
     rejectQuote = true;
@@ -58,6 +60,46 @@ try {
           mode: legacy ? "legacy" : "account",
           user: { id: user, email: user + "@example.test", username: user },
         },
+      });
+    if (path === "/api/speech/quote")
+      return route.fulfill({ json: { estimated_micro_usd: 2300 } });
+    if (path === "/api/speech/jobs") {
+      const job = route.request().postDataJSON();
+      if (job.preview) {
+        previews.push(job);
+        return route.fulfill({ json: { id: job.id, status: "succeeded" } });
+      }
+      speechRequests.push(job);
+      if (speechRequests.length === 1) return route.abort("connectionreset");
+      const shot = state.State.Projects[0].Episodes[0].Shots.find(
+        (x) => x.ID === job.shot_id,
+      );
+      shot.Takes.push({
+        ID: job.id,
+        File: "speech-" + job.id + ".wav",
+        Due: 0,
+        Failed: false,
+        VideoStatus: "succeeded",
+        Input: {
+          Prompt: job.text,
+          Model: job.voice,
+          Format: job.emotion,
+          Refs: [],
+        },
+      });
+      return route.fulfill({
+        json: { id: job.id, status: "succeeded", actual_cost_usd: 0.002 },
+      });
+    }
+    if (path.startsWith("/api/speech/files/"))
+      return route.fulfill({
+        contentType: "audio/wav",
+        path: fileURLToPath(
+          new URL(
+            "./public/voices/ru-RU-Chirp3-HD-Charon.wav",
+            import.meta.url,
+          ),
+        ),
       });
     if (path === "/api/account/openrouter")
       return route.fulfill({
@@ -174,6 +216,33 @@ try {
     assert.equal(await name.inputValue(), "Мира");
     await file.setInputFiles([photo("realism"), photo("anime")]);
     await button("Убрать фото 2").waitFor();
+    const gender = dialog.getByLabel("Пол голоса");
+    const age = dialog.getByLabel("Возраст голоса");
+    await age.selectOption("Молодой");
+    await button("Выбрать голос Даша").press("Space");
+    await page.route("**/voices/ru-RU-Chirp3-HD-Leda.wav", (r) => r.abort(), {
+      times: 1,
+    });
+    await click("Послушать · Алина");
+    await dialog
+      .getByRole("alert")
+      .filter({ hasText: "Не удалось воспроизвести" })
+      .waitFor();
+    await click("Послушать · Алина");
+    await button("Остановить · Алина").waitFor();
+    await click("Послушать · Даша");
+    await button("Остановить · Даша").waitFor();
+    assert.equal(await button("Послушать · Алина").count(), 1);
+    await click("Остановить · Даша");
+    if (!demo) {
+      await click("Проверить пробу и цену");
+      await button("Создать пробу ≈ $0.0023").waitFor();
+      assert.equal(previews.length, 0);
+      await click("Создать пробу ≈ $0.0023");
+      await dialog.getByLabel("Проба Gemini").waitFor();
+      assert.equal(previews[0].voice, "Zephyr");
+      assert.equal(previews[0].shot_id, undefined);
+    }
     await capture("form");
     await page.evaluate(() => {
       const put = IDBObjectStore.prototype.put;
@@ -191,6 +260,10 @@ try {
       .filter({ hasText: "Не удалось записать" })
       .waitFor();
     assert.equal(await description.inputValue(), "Красная куртка");
+    assert.equal(
+      await button("Выбрать голос Даша").getAttribute("aria-pressed"),
+      "true",
+    );
     assert.equal(await dialog.locator("img").count(), 2);
     await click("Сохранить");
     await button("Мира").press("Space");
@@ -208,17 +281,33 @@ try {
     assert.equal(await button("Мира").getAttribute("aria-pressed"), "true");
     await capture("narrow");
     await click("Изменить персонажа Мира");
+    assert.equal(await age.inputValue(), "Молодой");
+    assert.equal(await gender.inputValue(), "Женский");
+    assert.equal(
+      await button("Выбрать голос Даша").getAttribute("aria-pressed"),
+      "true",
+    );
+    await click("Снять выбор");
+    await dialog.getByText("Голос не выбран").waitFor();
+    await gender.selectOption("Мужской");
+    await age.selectOption("Пожилой");
+    await click("Выбрать голос Борис");
+    await click("Послушать · Борис");
+    await button("Остановить · Борис").waitFor();
     await click("Убрать фото 2");
     await description.fill("Синяя куртка");
     await capture("edit");
     await click("Сохранить");
     await click("Создать персонажа");
+    await dialog.getByText("Голос не выбран").waitFor();
     await name.fill("Лев");
     await click("Сохранить");
+    await dialog.getByText("Голос · Борис").waitFor();
     await click("Лев");
     await click("Локации");
     await click("Создать локацию");
     await page.getByLabel("Название локации").fill("Крыша");
+    assert.equal(await gender.count(), 0);
     await page.getByLabel("Описание локации").fill("Неон и дождь");
     await file.setInputFiles(
       ["01", "03"].map((n) =>
@@ -276,7 +365,39 @@ try {
     await place.waitFor();
     await chip.waitFor();
     await click("Диалоги");
-    await field.fill("@");
+    if (!demo) {
+      const line = page.getByLabel("Текст реплики");
+      assert.equal(await line.inputValue(), "");
+      await line.fill("Скорее, уходим!");
+      await page.getByLabel("Эмоция").selectOption("fear");
+      await page.getByLabel("Указания актёру").fill("Тихо");
+      await button("Озвучить ≈ $0.0023").waitFor();
+      assert.equal(speechRequests.length, 0);
+      await click("Озвучить ≈ $0.0023");
+      await page.getByText(/Ответ не получен/).waitFor();
+      assert.equal(await line.inputValue(), "Скорее, уходим!");
+      await click("Озвучить ≈ $0.0023");
+      await page.getByLabel("Последняя реплика").waitFor();
+      assert.deepEqual(speechRequests[0], speechRequests[1]);
+      assert.equal(speechRequests[0].voice, "Charon");
+      assert.equal(speechRequests[0].emotion, "fear");
+      assert.equal(speechRequests[0].direction, "Тихо");
+      assert.equal(speechRequests[0].confirmed_micro_usd, 2300);
+      assert.equal(speechRequests[0].shot_id, "two");
+      await page.getByLabel("Последняя реплика").evaluate(async (a) => {
+        await a.play();
+        a.pause();
+      });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.reload();
+      await page.getByLabel("Последняя реплика").waitFor();
+      assert.equal(await line.inputValue(), "Скорее, уходим!");
+    }
+    await (demo ? field : page.getByLabel("Текст реплики")).fill("@");
     assert.equal(await options.count(), 0);
     await click("Видео");
     await click("Кадр 1");
@@ -285,6 +406,7 @@ try {
     await click("Библиотека материалов");
     await click("Локации");
     await click("Изменить локацию Крыша");
+    assert.equal(await age.count(), 0);
     await click("Убрать фото 2");
     await page.getByLabel("Описание локации").fill("Вечерний город");
     await click("Сохранить");

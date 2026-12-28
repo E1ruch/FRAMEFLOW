@@ -187,7 +187,7 @@ func (s *State) apply(c Command, delay time.Duration) (string, error) {
 			if h.Selected == t.ID {
 				h.Selected = ""
 				for _, other := range h.Takes {
-					if other.Due == 0 && !other.Failed && !strings.HasSuffix(other.File, ".mp3") {
+					if other.Due == 0 && !other.Failed && !strings.HasSuffix(other.File, ".mp3") && !strings.HasSuffix(other.File, ".wav") {
 						h.Selected = other.ID
 					}
 				}
@@ -222,7 +222,7 @@ func (s *State) apply(c Command, delay time.Duration) (string, error) {
 			return "", missing
 		}
 		for _, t := range h.Takes {
-			if c.Action == "select" && t.ID == c.Take && t.Due == 0 && !t.Failed {
+			if c.Action == "select" && t.ID == c.Take && t.Due == 0 && !t.Failed && !strings.HasSuffix(t.File, ".wav") {
 				h.Selected = t.ID
 				return t.ID, nil
 			}

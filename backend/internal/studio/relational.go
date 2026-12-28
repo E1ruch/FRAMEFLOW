@@ -145,7 +145,7 @@ func load(ctx context.Context, tx pgx.Tx, profile, key string) (*State, error) {
 		if err = rows.Scan(&shot, &t.ID, &t.File, &t.Cost, &t.Due, &t.Failed, &selected, &t.Input.Model, &t.Input.Prompt, &t.Input.Format, &t.Input.Refs); err != nil {
 			return nil, err
 		}
-		if t.File == "video-"+t.ID+".mp4" {
+		if t.File == "video-"+t.ID+".mp4" || t.File == "speech-"+t.ID+".wav" {
 			t.VideoStatus = "succeeded"
 			if t.Failed {
 				t.VideoStatus = "failed"

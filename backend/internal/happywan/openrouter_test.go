@@ -173,3 +173,38 @@ func TestShotSubmitNeverRepostsOnTimeout(t *testing.T) {
 		t.Fatal("reassigned receipt")
 	}
 }
+
+func TestUnlimitedDailyBudgetKeepsSubmissionGuards(t *testing.T) {
+	w, now := routerFixture(t)
+	actual := 0.97
+	j := Job{ID: "previous", Created: *now, Provider: "openrouter", Endpoint: w.Client.endpoint, RequestHash: "test", Status: "succeeded", EstimatedMicroUSD: 970000, ActualCost: &actual}
+	if err := w.save(j); err != nil {
+		t.Fatal(err)
+	}
+	posts := 0
+	w.Client.api.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "GET" {
+			return response(200, routerCatalogFixture), nil
+		}
+		posts++
+		return nil, errors.New("timeout")
+	})
+	submit := func(id string, cost int64) error {
+		_, err := w.Submit(context.Background(), id, routerReq(), cost)
+		return err
+	}
+	if submit("scene", 150000) == nil || posts != 0 {
+		t.Fatal("daily cap ignored")
+	}
+	w.UnlimitedDailyBudget = true
+	w.DailyLimitMicroUSD = 0
+	if submit("scene", 1) == nil || posts != 0 {
+		t.Fatal("wrong price accepted")
+	}
+	if submit("scene", 150000) == nil || posts != 1 {
+		t.Fatal("expected one timed out submission", posts)
+	}
+	if submit("next", 150000) == nil || posts != 1 {
+		t.Fatal("unresolved submission ignored")
+	}
+}

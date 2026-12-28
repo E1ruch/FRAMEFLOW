@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
+import type { VoiceId } from "./voices";
+
 export type Material = {
+  voiceId?: VoiceId;
   id: string;
   name: string;
   description: string;

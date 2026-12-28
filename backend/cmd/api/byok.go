@@ -79,6 +79,7 @@ type byokManager struct {
 	vault     *keyVault
 	dir       string
 	limit     int64
+	unlimited bool
 	newClient func(string, string) (*happywan.Client, error)
 	wake      chan string
 }
@@ -92,18 +93,26 @@ func newBYOK(a *accountsAPI, repo keyRepo, dir string, vault *keyVault, limit in
 }
 func configuredBYOK(a *accountsAPI, db *studio.Store) *byokManager {
 	var vault *keyVault
-	limit, _ := strconv.ParseInt(os.Getenv("FRAMEFLOW_BYOK_DAILY_LIMIT_MICROUSD"), 10, 64)
-	if os.Getenv("FRAMEFLOW_BYOK_ENABLE") == "1" && !a.legacy && limit > 0 {
+	raw := os.Getenv("FRAMEFLOW_BYOK_DAILY_LIMIT_MICROUSD")
+	unlimited := raw == "unlimited"
+	limit, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		limit = 0
+	}
+	if os.Getenv("FRAMEFLOW_BYOK_ENABLE") == "1" && !a.legacy && (unlimited || limit > 0) {
 		vault, _ = newKeyVault(os.Getenv("FRAMEFLOW_BYOK_MASTER_KEY"))
 	}
 	m := newBYOK(a, db, filepath.Join(os.Getenv("DATA_DIR"), "byok"), vault, limit)
+	m.unlimited = unlimited
 	m.studio = db
 	a.videoStages = m.videoStages
 	return m
 }
-func (m *byokManager) enabled() bool { return m.vault != nil && m.limit > 0 && !m.accounts.legacy }
+func (m *byokManager) enabled() bool {
+	return m.vault != nil && (m.unlimited || m.limit > 0) && !m.accounts.legacy
+}
 func (m *byokManager) flow(id string) *happywan.Workflow {
-	flow := &happywan.Workflow{Dir: filepath.Join(m.dir, id), DailyLimitMicroUSD: m.limit}
+	flow := &happywan.Workflow{Dir: filepath.Join(m.dir, id), DailyLimitMicroUSD: m.limit, UnlimitedDailyBudget: m.unlimited}
 	if m.studio != nil {
 		flow.BindShot = func(ctx context.Context, shot, job string, r happywan.Request, save func() error) error {
 			return m.studio.QueueVideo(ctx, id, shot, job, r.Model, r.Input.Prompt, r.Parameters.Ratio, save)
@@ -401,7 +410,7 @@ func (m *byokManager) poll(ctx context.Context, id string, manual bool) {
 	}
 	active := false
 	for _, j := range jobs {
-		if !j.Terminal() && j.TaskID != "" {
+		if (!j.Terminal() && j.TaskID != "") || (j.Speech && j.Status == "succeeded" && j.GenerationID != "" && j.ActualCost == nil) {
 			active = true
 			break
 		}
@@ -414,6 +423,11 @@ func (m *byokManager) poll(ctx context.Context, id string, manual bool) {
 		return
 	}
 	flow.Client = client
+	for _, j := range jobs {
+		if j.Speech {
+			flow.ReconcileSpeech(ctx, j)
+		}
+	}
 	handler, e := happywan.NewAccountVideo(flow, func(*http.Request) bool { return false })
 	if e == nil {
 		handler.PollKnown(ctx, manual)

@@ -280,3 +280,16 @@ func TestBYOKDefiniteRejectionAllowsRotation(t *testing.T) {
 		t.Fatal("definite rejection blocks key rotation", r.Code)
 	}
 }
+
+func TestBYOKDailyBudgetConfig(t *testing.T) {
+	t.Setenv("FRAMEFLOW_BYOK_ENABLE", "1")
+	t.Setenv("FRAMEFLOW_BYOK_MASTER_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	for _, raw := range []string{"", "0", "-1", "unknown", "9223372036854775808", "1000000", "unlimited"} {
+		t.Setenv("FRAMEFLOW_BYOK_DAILY_LIMIT_MICROUSD", raw)
+		m := configuredBYOK(&accountsAPI{}, nil)
+		flow := m.flow("test")
+		if m.enabled() != (raw == "1000000" || raw == "unlimited") || flow.UnlimitedDailyBudget != (raw == "unlimited") || (raw == "1000000" && flow.DailyLimitMicroUSD != 1000000) {
+			t.Fatalf("unexpected budget for %q", raw)
+		}
+	}
+}

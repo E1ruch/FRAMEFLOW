@@ -31,6 +31,9 @@ var providerKeySchema string
 //go:embed 005_deletion.sql
 var deletionSchema string
 
+//go:embed 006_speech.sql
+var speechSchema string
+
 type Cluster struct {
 	Pool     *pgxpool.Pool
 	Sessions *redis.Client
@@ -73,7 +76,7 @@ func (db *Store) connect(ctx context.Context, prefix string, legacy bool) error 
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(48092026)"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, schema+";"+relational+";"+accountSchema+";"+providerKeySchema+";"+deletionSchema); err != nil {
+	if _, err = tx.Exec(ctx, schema+";"+relational+";"+accountSchema+";"+providerKeySchema+";"+deletionSchema+";"+speechSchema); err != nil {
 		return err
 	}
 	if !legacy {

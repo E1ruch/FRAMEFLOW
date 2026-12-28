@@ -26,6 +26,7 @@ import { useWorkspace, useEditor } from "../model/workspace";
 import { Brand, Account, ErrorNotice } from "../shared/Chrome";
 import { Navigation, ModeSwitch } from "./Navigation";
 import { ShotStrip } from "./ShotStrip";
+import { SpeechComposer } from "./SpeechComposer";
 import { Composer } from "./Composer";
 import { Player } from "./Player";
 import { CreateForm, EditForm } from "../dialogs/Projects";
@@ -145,10 +146,11 @@ export function Studio() {
   const [scene, setScene] = useState<Scene>();
   const {
     session, unauthorized, legacy,
-    navigation: { open, project, episode, shotNumber, view, modal },
+    navigation: { open, project, episode, shot, shotNumber, view, modal },
     commands: { busy },
     close,
   } = useWorkspace();
+  const {kind} = useEditor();
   const gridButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (scene || !view || modal) return;
@@ -254,7 +256,7 @@ export function Studio() {
         </div>
         {episode && (
           <div className={styles.dock}>
-            <Composer onVideo={setScene} />
+            {!legacy && kind==="voice" ? <SpeechComposer key={shot.ID}/> : <Composer onVideo={setScene} />}
           </div>
         )}
       </main>

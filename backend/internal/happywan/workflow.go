@@ -18,6 +18,8 @@ import (
 // Job is a local, durable receipt, written before any paid POST. It contains
 // neither the API key nor prompt, media, signed URLs, or provider error body.
 type Job struct {
+	PreviewVoice      string    `json:"preview_voice,omitempty"`
+	Speech            bool      `json:"speech,omitempty"`
 	ShotID            string    `json:"shot_id,omitempty"`
 	Provider          string    `json:"provider,omitempty"`
 	Model             string    `json:"model,omitempty"`
@@ -47,10 +49,11 @@ type Workflow struct {
 	BindShot   func(context.Context, string, string, Request, func() error) error
 	OnTerminal func(Job)
 
-	Client             *Client
-	Dir                string
-	DailyLimitMicroUSD int64
-	now                func() time.Time // tests
+	Client               *Client
+	Dir                  string
+	DailyLimitMicroUSD   int64
+	UnlimitedDailyBudget bool
+	now                  func() time.Time // tests
 }
 
 func (w *Workflow) clock() time.Time {
@@ -238,8 +241,8 @@ func (w *Workflow) submit(ctx context.Context, id string, r Request, confirmedMi
 	if err != nil {
 		return Job{}, err
 	}
-	if confirmedMicroUSD != cost || w.DailyLimitMicroUSD <= 0 {
-		return Job{}, errors.New("exact cost confirmation and positive daily budget required")
+	if confirmedMicroUSD != cost || (!w.UnlimitedDailyBudget && w.DailyLimitMicroUSD <= 0) {
+		return Job{}, errors.New("exact cost confirmation and configured daily budget required")
 	}
 	requestBytes, err := json.Marshal(r)
 	if err != nil {
@@ -263,36 +266,8 @@ func (w *Workflow) submit(ctx context.Context, id string, r Request, confirmedMi
 		return Job{}, err
 	}
 	now := w.clock()
-	entries, err := os.ReadDir(w.Dir)
-	if err != nil {
+	if err := w.checkBudget(now, cost); err != nil {
 		return Job{}, err
-	}
-	var today int64
-	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		previous, err := w.read(strings.TrimSuffix(entry.Name(), ".json"))
-		if err != nil {
-			return Job{}, err
-		}
-		// One unresolved submission at a time, across all configured workspaces.
-		if !previous.Terminal() || (previous.Provider == "openrouter" && previous.Status == "succeeded" && previous.ActualCost == nil) {
-			return Job{}, errors.New("existing unresolved generation; inspect or resume it before submitting")
-		}
-		if previous.Created.Format("2006-01-02") == now.Format("2006-01-02") {
-			used := previous.EstimatedMicroUSD
-			if previous.ActualCost != nil {
-				used = max(used, int64(math.Ceil(*previous.ActualCost*1e6)))
-			}
-			if used > w.DailyLimitMicroUSD-today {
-				return Job{}, errors.New("daily estimate limit reached")
-			}
-			today += used // conservative: even failed attempts count
-		}
-	}
-	if cost > w.DailyLimitMicroUSD-today {
-		return Job{}, errors.New("daily estimate limit reached")
 	}
 	j := Job{ShotID: shot, ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now, Provider: w.Client.provider(), Model: r.Model}
 	if w.Client.router {
@@ -467,4 +442,39 @@ func (w *Workflow) saveVideo(ctx context.Context, id, raw string) error {
 		return err
 	}
 	return syncDir(w.Dir)
+}
+
+func (w *Workflow) checkBudget(now time.Time, cost int64) error {
+	entries, err := os.ReadDir(w.Dir)
+	if err != nil {
+		return err
+	}
+	var today int64
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		previous, err := w.read(strings.TrimSuffix(entry.Name(), ".json"))
+		if err != nil {
+			return err
+		}
+		// One unresolved submission at a time, across all configured workspaces.
+		if !previous.Terminal() || (previous.Provider == "openrouter" && previous.Status == "succeeded" && previous.ActualCost == nil) {
+			return errors.New("existing unresolved generation; inspect or resume it before submitting")
+		}
+		if !w.UnlimitedDailyBudget && previous.Created.Format("2006-01-02") == now.Format("2006-01-02") {
+			used := previous.EstimatedMicroUSD
+			if previous.ActualCost != nil {
+				used = max(used, int64(math.Ceil(*previous.ActualCost*1e6)))
+			}
+			if used > w.DailyLimitMicroUSD-today {
+				return errors.New("daily estimate limit reached")
+			}
+			today += used // conservative: even failed attempts count
+		}
+	}
+	if !w.UnlimitedDailyBudget && cost > w.DailyLimitMicroUSD-today {
+		return errors.New("daily estimate limit reached")
+	}
+	return nil
 }

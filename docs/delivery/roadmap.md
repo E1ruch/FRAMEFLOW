@@ -4,6 +4,9 @@
 
 ## Текущая цель — личная студия (D18)
 
+- [x] FF-UI17 Отключаемый суточный лимит личной студии. Проверены [конфигурация](../../backend/cmd/api/byok_test.go) и [запуск сверх бюджета, цена и блокировка после тайм-аута](../../backend/internal/happywan/openrouter_test.go) на заглушке.
+- [x] FF-UI16 Озвучка через Gemini TTS с личным ключом OpenRouter, 30 голосов, эмоции, русская проба и отдельный WAV. Прошли [Chrome](../../apps/web/characters-check.mjs), [ошибки потока и повтор](../../backend/internal/happywan/speech_test.go), [изолированные PostgreSQL и Redis](../../backend/cmd/api/byok_integration_test.go) с заглушкой поставщика. Открыта проверка живой подачи и фактического списания на реальной реплике.
+- [x] FF-UI15 Выбор и прослушивание [12 русских голосов Google TTS](local-demo.md#голоса-персонажей-ff-ui15). [Chrome](../../apps/web/characters-check.mjs) проверил клавиатуру, ширину 320 px, воспроизведение, сбой и повтор, смену и сохранение голоса после перезагрузки. Продолжение в FF-UI16.
 - [x] FF-UI14 Переименовывать и удалять сериалы и серии, удалять отдельные дубли. Прошли [Chrome с заглушками](../../apps/web/workspace-check.mjs), [проверка доступа](../../backend/cmd/api/accounts_test.go) и [проверки дерева в PostgreSQL](../../backend/internal/studio/edit_test.go), включая повтор и выбор основного дубля.
 - [x] FF-UI13 Отображать этапы в кадре, автоматически сохранять ролик и выбирать новый основной дубль. Прошли [Chrome](../../apps/web/byok-check.mjs), [PostgreSQL и Redis](../../backend/cmd/api/byok_integration_test.go) и [проверка повтора после тайм-аута](../../backend/internal/happywan/openrouter_test.go). Внешний провайдер заменён заглушкой.
 - [x] FF-UI12 Автоматическая цена, запуск из панели, короткие имена с иконками и баланс OpenRouter. [Chrome](../../apps/web/byok-check.mjs), [фото](../../apps/web/characters-check.mjs), [API](../../backend/cmd/api/byok_test.go) на заглушках. Проверка реальных списаний остаётся открытой.

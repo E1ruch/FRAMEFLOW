@@ -8,6 +8,10 @@ export const graphics = [
 ] as const;
 
 export type VideoDraft = Input & {
+  line?: string;
+  speaker?: string;
+  emotion?: string;
+  direction?: string;
   characterIds?: string[];
   locationIds?: string[];
   namesOnly?: boolean;

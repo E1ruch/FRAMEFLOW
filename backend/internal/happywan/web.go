@@ -377,7 +377,9 @@ func (w *Web) list(out http.ResponseWriter) {
 	}
 	result := make([]webJob, 0, len(jobs))
 	for _, j := range jobs {
-		result = append(result, expose(j))
+		if !j.Speech {
+			result = append(result, expose(j))
+		}
 	}
 	writeJSON(out, 200, map[string]any{"jobs": result})
 }
@@ -389,6 +391,10 @@ func (w *Web) status(out http.ResponseWriter, id string, poll bool) {
 	}
 	if err != nil {
 		fail(out, 500, "Не удалось прочитать задачу")
+		return
+	}
+	if j.Speech {
+		fail(out, 404, "Задача не найдена")
 		return
 	}
 	if poll && !j.Terminal() {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,9 +36,22 @@ func TestBYOKPostgresRedis(t *testing.T) {
 	m.studio = db
 	a.videoStages = m.videoStages
 	posts := 0
+	speechPosts := 0
 	m.newClient = func(key, version string) (*happywan.Client, error) {
 		return happywan.NewAccountOpenRouter(key, version, byokTransport(func(r *http.Request) (*http.Response, error) {
 			switch r.URL.Path {
+			case "/api/v1/models":
+				return mockReply(200, `{"data":[{"id":"`+happywan.SpeechModel+`","pricing":{"prompt":"0.000001","completion":"0.000009"}}]}`), nil
+			case "/api/v1/audio/speech":
+				speechPosts++
+				data := base64.StdEncoding.EncodeToString([]byte("RIFF0000WAVE" + strings.Repeat("x", 60)))
+				resp := mockReply(200, `data: {"type":"speech.audio.delta","audio":"`+data+`"}
+
+data: {"type":"speech.audio.done","usage":{"cost":0.002,"is_byok":false}}
+
+`)
+				resp.Header.Set("Content-Type", "text/event-stream")
+				return resp, nil
 			case "/api/v1/videos/models":
 				return mockReply(200, byokCatalog), nil
 			case "/api/v1/videos":
@@ -143,6 +157,54 @@ func TestBYOKPostgresRedis(t *testing.T) {
 	}
 	if h := state(); h.Selected != "clip1" || len(h.Takes) != 2 || posts != 2 {
 		t.Fatal(h)
+	}
+	speech := http.HandlerFunc(m.speech)
+	input := happywan.SpeechRequest{ID: "tts-dialogue", Shot: shot, Text: "Смотри!", Voice: "Puck", Emotion: "joy"}
+	request := func(action string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(input)
+		return byokRequest(speech, "POST", "/api/speech/"+action, string(b), cookie)
+	}
+	var estimate struct {
+		Price int64 `json:"estimated_micro_usd"`
+	}
+	if r := request("quote", alice); r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &estimate) != nil || estimate.Price <= 0 {
+		t.Fatal(r.Body.String())
+	}
+	input.Confirmed = estimate.Price
+	if request("jobs", bob).Code != 409 || speechPosts != 0 {
+		t.Fatal("foreign speech")
+	}
+	for range 2 {
+		if r := request("jobs", alice); r.Code != 200 || !strings.Contains(r.Body.String(), "succeeded") {
+			t.Fatal(r.Code, r.Body.String())
+		}
+	}
+	if h := state(); len(h.Takes) != 3 || h.Selected != "clip1" || h.Takes[2].Due != 0 || h.Takes[2].File != "speech-tts-dialogue.wav" || speechPosts != 1 {
+		t.Fatal(h)
+	}
+	if _, _, e := db.Do(profile, "bad-selection", &studio.Command{Action: "select", Parent: shot, Take: input.ID}); e == nil {
+		t.Fatal("speech replaced video")
+	}
+	for _, c := range []*http.Cookie{alice, bob} {
+		r := byokRequest(speech, "GET", "/api/speech/files/tts-dialogue", "", c)
+		if (c == alice && (r.Code != 200 || r.Header().Get("Content-Type") != "audio/wav")) || (c == bob && r.Code != 404) {
+			t.Fatal(r.Code)
+		}
+	}
+	input = happywan.SpeechRequest{ID: "tts-preview", Voice: "Leda", Preview: true}
+	if r := request("quote", alice); r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &estimate) != nil || estimate.Price <= 0 {
+		t.Fatal(r.Body.String())
+	}
+	input.Confirmed = estimate.Price
+	if r := request("jobs", alice); r.Code != 200 {
+		t.Fatal(r.Body.String())
+	}
+	input.ID = "tts-another-tab"
+	if r := request("jobs", alice); r.Code != 200 || !strings.Contains(r.Body.String(), `"cached":true`) || speechPosts != 2 || len(state().Takes) != 3 {
+		t.Fatal(r.Body.String(), speechPosts)
+	}
+	if r := request("quote", bob); r.Code != 200 || strings.Contains(r.Body.String(), "cached") {
+		t.Fatal("preview account leak")
 	}
 	if r := byokRequest(settings, "DELETE", "/api/account/openrouter", "{}", alice); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
