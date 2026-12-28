@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const base=process.env.FF_DEV_URL||"http://127.0.0.1:3000";
@@ -28,7 +29,7 @@ try{
   if(path==="/api/auth/logout"){signed=false;return respond(session());}
   if(!signed)return respond({error:"Войдите в аккаунт"},401);
   if(method!=="GET")assert.equal(req.headers()["x-frameflow"],"account");
-  if(path==="/api/state")return respond({User:users[current].username,Users:[],ID:"",Models:[],State:{Revision:0,Projects:[{ID:"byok-project-"+current,Name:"Сериал",Episodes:[{ID:"episode",Name:"Серия",Shots:[{ID:"shot",Selected:"",Takes:[]}]}]}],Available:0,Reserved:0,Ledger:[]}});
+  if(path==="/api/state")return respond({User:users[current].username,Users:[],ID:"",Models:[],State:{Revision:0,Projects:[{ID:"byok-project-"+current,Name:"Сериал",Episodes:[{ID:"episode",Name:"Серия",Shots:[{ID:"shot",Selected:jobs[current].findLast(j=>j.status==="succeeded")?.id||"",Takes:jobs[current].map(j=>({ID:j.id,File:"video-"+j.id+".mp4",VideoStatus:j.status,Due:j.status==="succeeded"?0:1,Input:{Prompt:"Ночной город",Format:"wide",Refs:[],Model:j.model}}))},{ID:"second",Selected:"",Takes:[]}]}]}],Available:0,Reserved:0,Ledger:[]}});
   const settings=()=>({configured:connected[current],available:true,...(connected[current]?{key:{usage:0,limit_remaining:4.5}}:{})});
   if(path==="/api/account/openrouter"){
    if(method==="POST"){
@@ -54,6 +55,7 @@ try{
     assert.ok(connected[current]);submitCalls++;
     const data=req.postDataJSON();assert.match(data.id,/^[a-f0-9-]{36}$/);assert.equal(data.confirmed_micro_usd,250000);assert.ok(!JSON.stringify(data).includes(syntheticKey));
    assert.equal(data.prompt,"Ночной город");assert.equal(data.model,"bytedance/seedance-2.6-flash");assert.equal(data.ratio,"16:9");assert.equal(data.resolution,"720p");assert.equal(data.duration,10);assert.equal(data.audio,false);
+    assert.equal(data.shot_id,"shot");
     const job={id:data.id,status:"running",provider:"openrouter",model:data.model,estimated_micro_usd:250000,created:"2026-12-27T00:00:00Z"};
     jobs[current].push(job);if(loseResponse)return route.abort();return respond(job);
    }
@@ -63,7 +65,7 @@ try{
    const id=path.split("/")[4],job=jobs[current].find(j=>j.id===id);
    if(!job)return respond({error:"Не найдено"},404);
    if(path.endsWith("/poll")){job.status="succeeded";job.actual_cost_usd=0.24;}
-   if(path.endsWith("/file"))return route.fulfill({status:204});
+   if(path.endsWith("/file"))return route.fulfill({path:fileURLToPath(new URL("../../fixtures/1-wide.mp4",import.meta.url)),contentType:"video/mp4"});
    return respond(job);
   }
   throw Error("Unexpected API: "+path);
@@ -123,8 +125,29 @@ try{
  await button("Создать $0.25").waitFor();
  assert.ok(quoteCalls>=2);assert.equal(submitCalls,0);
  await button("Создать $0.25").click();
- await page.getByRole("link",{name:"Видео и история"}).click();
- await button("Проверить статус").click();
+ const card=button("Кадр 1");
+ await card.getByText("Генерация").waitFor();
+ await button("Кадр 2").click();
+ await page.reload();
+ await card.getByText("Генерация").waitFor();
+ if(process.env.FF_BYOK_SCREENSHOT)await page.screenshot({path:process.env.FF_BYOK_SCREENSHOT+"/running.png",animations:"disabled"});
+ jobs[0][0].status="download_pending";
+ await card.getByText("Сохраняем…").waitFor();
+ jobs[0][0].status="succeeded";
+ await card.locator("video").waitFor();
+ assert.equal(await button("Кадр 2").getAttribute("aria-pressed"),"true");
+ assert.equal(await button("Кадр 2").locator("video").count(),0);
+ await button("Смотреть кадр 1").click();
+ await button("Воспроизвести").click();
+ await button("Пауза").waitFor();
+ await button("Пауза").click();
+ await button("Кадры").click();
+ await page.reload();
+ await card.locator("video").waitFor();
+ await button("История дублей").click();
+ await page.getByText("Дубль 01 · Основной").waitFor();
+ assert.equal(await page.getByRole("link",{name:"Скачать",exact:true}).getAttribute("href"),"/api/video/jobs/"+jobs[0][0].id+"/file?download=1");
+ await page.goto(base+"/video");
  await page.getByRole("link",{name:"Скачать MP4"}).waitFor();
  assert.equal(submitCalls,1);assert.ok((await page.getByRole("link",{name:"Скачать MP4"}).getAttribute("href")).startsWith("/api/video/jobs/"));
  await noCredentialStorage();

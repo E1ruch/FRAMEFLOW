@@ -8,6 +8,9 @@ import { type Take } from "../model/types";
 import { num, file, cover } from "../model/media";
 
 export function Preview({ take }: { take?: Take }) {
+  const [duration, setDuration] = useState(take?.VideoStatus ? 0 : 5);
+  const clock = (n: number) =>
+    Math.floor(n / 60) + ":" + num(Math.floor(n % 60));
   const v = useRef<HTMLVideoElement>(null);
   const [playing, set] = useState(false),
     [time, seek] = useState(0);
@@ -39,6 +42,10 @@ export function Preview({ take }: { take?: Take }) {
         onClick={() => {
           if (!v.current?.controls) toggle();
         }}
+        onLoadedMetadata={(event) => {
+          const n = event.currentTarget.duration;
+          if (Number.isFinite(n)) setDuration(n);
+        }}
         onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
         onPlay={() => set(true)}
         onPause={() => set(false)}
@@ -57,13 +64,14 @@ export function Preview({ take }: { take?: Take }) {
           {playing ? <Pause fill="white" /> : <Play fill="white" />}
         </Button>
         <span>
-          0:{num(Math.floor(time))} <small>/ 0:05</small>
+          {clock(time)}{" "}
+          <small>/ {duration ? clock(Math.round(duration)) : "—"}</small>
         </span>
         <input
           aria-label="Позиция видео"
           type="range"
           min={0}
-          max={5}
+          max={duration}
           step={0.01}
           value={time}
           onChange={(e) => {

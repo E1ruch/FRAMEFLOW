@@ -138,3 +138,38 @@ func TestOpenRouterExpiredRetryAndChangedScope(t *testing.T) {
 		t.Fatal("expired idempotency replay", posts, e)
 	}
 }
+
+func TestShotSubmitNeverRepostsOnTimeout(t *testing.T) {
+	w, _ := routerFixture(t)
+	ctx := context.Background()
+	posts := 0
+	w.Client.api.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "GET" {
+			return response(200, routerCatalogFixture), nil
+		}
+		posts++
+		j, e := w.Inspect("local")
+		if e != nil || j.ShotID != "owned" || j.Status != "sending" {
+			t.Fatal("missing durable shot binding", j, e)
+		}
+		return nil, errors.New("timeout")
+	})
+	w.BindShot = func(_ context.Context, shot, id string, _ Request, save func() error) error {
+		if shot != "owned" {
+			return errors.New("unknown shot")
+		}
+		return save()
+	}
+	if _, e := w.submit(ctx, "local", routerReq(), 150000, "foreign"); e == nil || posts != 0 {
+		t.Fatal("foreign shot reached provider")
+	}
+	if j, e := w.submit(ctx, "local", routerReq(), 150000, "owned"); e == nil || j.Status != "unknown" || posts != 1 {
+		t.Fatal(j, e)
+	}
+	if j, e := w.submit(ctx, "local", routerReq(), 150000, "owned"); e != nil || j.Status != "unknown" || posts != 1 {
+		t.Fatal(j, e)
+	}
+	if _, e := w.submit(ctx, "local", routerReq(), 150000, "other"); e == nil || posts != 1 {
+		t.Fatal("reassigned receipt")
+	}
+}

@@ -73,6 +73,7 @@ func (v *keyVault) open(k studio.ProviderKey) (string, error) {
 }
 
 type byokManager struct {
+	studio    *studio.Store
 	accounts  *accountsAPI
 	repo      keyRepo
 	vault     *keyVault
@@ -95,11 +96,26 @@ func configuredBYOK(a *accountsAPI, db *studio.Store) *byokManager {
 	if os.Getenv("FRAMEFLOW_BYOK_ENABLE") == "1" && !a.legacy && limit > 0 {
 		vault, _ = newKeyVault(os.Getenv("FRAMEFLOW_BYOK_MASTER_KEY"))
 	}
-	return newBYOK(a, db, filepath.Join(os.Getenv("DATA_DIR"), "byok"), vault, limit)
+	m := newBYOK(a, db, filepath.Join(os.Getenv("DATA_DIR"), "byok"), vault, limit)
+	m.studio = db
+	a.videoStages = m.videoStages
+	return m
 }
 func (m *byokManager) enabled() bool { return m.vault != nil && m.limit > 0 && !m.accounts.legacy }
 func (m *byokManager) flow(id string) *happywan.Workflow {
-	return &happywan.Workflow{Dir: filepath.Join(m.dir, id), DailyLimitMicroUSD: m.limit}
+	flow := &happywan.Workflow{Dir: filepath.Join(m.dir, id), DailyLimitMicroUSD: m.limit}
+	if m.studio != nil {
+		flow.BindShot = func(ctx context.Context, shot, job string, r happywan.Request, save func() error) error {
+			return m.studio.QueueVideo(ctx, id, shot, job, r.Model, r.Input.Prompt, r.Parameters.Ratio, save)
+		}
+		flow.OnTerminal = func(j happywan.Job) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			// A missed write is reconciled on the next studio read.
+			_ = m.studio.FinishVideo(ctx, id, j.ShotID, j.ID, j.Status == "succeeded")
+		}
+	}
+	return flow
 }
 func (m *byokManager) client(ctx context.Context, id string) (*happywan.Client, error) {
 	if !m.enabled() {
@@ -432,4 +448,38 @@ func (m *byokManager) Run(ctx context.Context) {
 			m.scan(ctx)
 		}
 	}
+}
+
+// Only pending account jobs need a journal lookup. A crash between saving the
+// MP4 receipt and committing the take is repaired without another paid call.
+func (m *byokManager) videoStages(ctx context.Context, id string, s *studio.State) bool {
+	flow := m.flow(id)
+	changed := false
+	for _, project := range s.Projects {
+		for _, episode := range project.Episodes {
+			for _, shot := range episode.Shots {
+				for i := range shot.Takes {
+					t := &shot.Takes[i]
+					if t.VideoStatus == "" || t.Due == 0 {
+						continue
+					}
+					j, err := flow.Inspect(t.ID)
+					if err != nil || j.ShotID != shot.ID {
+						t.VideoStatus = "unknown"
+						continue
+					}
+					if !j.Terminal() {
+						t.VideoStatus = j.Status
+						continue
+					}
+					if m.studio.FinishVideo(ctx, id, shot.ID, j.ID, j.Status == "succeeded") == nil {
+						changed = true
+					} else {
+						t.VideoStatus = "download_pending"
+					}
+				}
+			}
+		}
+	}
+	return changed
 }

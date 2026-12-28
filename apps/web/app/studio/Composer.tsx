@@ -40,6 +40,7 @@ export function Composer({ onVideo }: { onVideo: (scene: Scene) => void }) {
     commands: { busy, send },
     data: { State: state, Models: models },
     legacy,
+    setSendingShot,
     session,
     videoConnection,
   } = useWorkspace();
@@ -218,7 +219,11 @@ export function Composer({ onVideo }: { onVideo: (scene: Scene) => void }) {
     if (disabled) return;
     if (!legacy) {
       closeMenu(false);
-      void generation.submit(fullPrompt, scene);
+      setSendingShot(shot.ID);
+      setViewedTake("");
+      void generation
+        .submit(shot.ID, fullPrompt, scene)
+        .finally(() => setSendingShot(""));
       return;
     }
     if (!model) return;

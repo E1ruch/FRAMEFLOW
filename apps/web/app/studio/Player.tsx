@@ -1,13 +1,14 @@
 import styles from "./player.module.css";
 import { Button, DownloadLink, Spinner } from "../ui";
 import { ChevronDown, Layers, Download } from "lucide-react";
-import { num, file } from "../model/media";
+import { num, download, stage } from "../model/media";
 import { useWorkspace } from "../model/workspace";
 import { Preview } from "./Preview";
 
 export function Player() {
   const {
     refresh,
+    sendingShot,
     navigation: { take, shot, open, pending, latest },
   } = useWorkspace();
   return (
@@ -22,21 +23,27 @@ export function Player() {
           <ChevronDown />
         </Button>
         {take && (
-          <DownloadLink href={file(take) + "?download"}>
+          <DownloadLink href={download(take)}>
             <Download />
             Скачать
           </DownloadLink>
         )}
       </div>
-      {pending && !refresh && (
+      {(pending || sendingShot === shot.ID) && !refresh && (
         <div role="status" className={styles.status}>
           <Spinner label={null} />
-          Создаём тестовый дубль…
+          {latest?.VideoStatus && latest.Due
+            ? stage(latest.VideoStatus)
+            : sendingShot === shot.ID
+              ? "Отправляем…"
+              : "Создаём тестовый дубль…"}
         </div>
       )}
-      {latest?.Failed && (
+      {latest?.Failed && !pending && sendingShot !== shot.ID && (
         <div role="status" className={styles.status}>
-          Ошибка генерации. Резерв возвращён.
+          {latest.VideoStatus
+            ? "Не удалось создать видео."
+            : "Ошибка генерации. Резерв возвращён."}
         </div>
       )}
     </div>

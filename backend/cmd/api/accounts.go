@@ -71,6 +71,7 @@ func (s redisAccountSessions) Delete(ctx context.Context, token string) error {
 }
 
 type accountsAPI struct {
+	videoStages    func(context.Context, string, *studio.State) bool
 	repo           accountRepo
 	sessions       accountSessions
 	hosts, origins map[string]bool
@@ -401,6 +402,13 @@ func (a *accountsAPI) studio(w http.ResponseWriter, r *http.Request) {
 	if e != nil {
 		accountError(w, 409, "Не удалось выполнить операцию")
 		return
+	}
+	if a.videoStages != nil && a.videoStages(r.Context(), user.ID, s) {
+		s, _, e = a.repo.Do("account:"+user.ID, "", nil)
+		if e != nil {
+			accountError(w, 503, "Не удалось обновить кадры")
+			return
+		}
 	}
 	if s.Ledger == nil {
 		s.Ledger = []studio.Entry{}

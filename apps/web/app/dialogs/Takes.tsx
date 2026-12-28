@@ -3,7 +3,7 @@ import layout from "../ui/layout.module.css";
 import styles from "./dialogs.module.css";
 import { Button, Card, DownloadLink, cx } from "../ui";
 import { Download } from "lucide-react";
-import { num, file } from "../model/media";
+import { num, download, stage } from "../model/media";
 import { useWorkspace, useEditor } from "../model/workspace";
 
 export function Takes() {
@@ -11,7 +11,8 @@ export function Takes() {
   const {
     navigation: { shot, setViewedTake, open },
     commands: { send },
-    data, legacy,
+    data,
+    legacy,
     close,
   } = useWorkspace();
   return (
@@ -23,14 +24,25 @@ export function Takes() {
             Дубль {num(i + 1)} {shot.Selected === x.ID ? "· Основной" : ""}
           </b>
           <p>{x.Input.Prompt}</p>
-          {legacy&&<small>
-            {data.Models.find((m) => m.ID === x.Input.Model)?.Name} · {x.Cost}{" "}
-            ток.
-          </small>}
+          {x.VideoStatus && <small>{x.Input.Model.split("/").pop()}</small>}
+          {legacy && (
+            <small>
+              {data.Models.find((m) => m.ID === x.Input.Model)?.Name} · {x.Cost}{" "}
+              ток.
+            </small>
+          )}
           {x.Due ? (
-            " В работе"
+            x.VideoStatus ? (
+              stage(x.VideoStatus)
+            ) : (
+              " В работе"
+            )
           ) : x.Failed ? (
-            " Возврат"
+            x.VideoStatus ? (
+              "Ошибка генерации"
+            ) : (
+              " Возврат"
+            )
           ) : (
             <div className={cx(layout.row, styles.buttons)}>
               <Button
@@ -67,7 +79,7 @@ export function Takes() {
               <DownloadLink
                 variant="secondary"
                 aria-label="Скачать"
-                href={file(x) + "?download"}
+                href={download(x)}
               >
                 <Download />
               </DownloadLink>

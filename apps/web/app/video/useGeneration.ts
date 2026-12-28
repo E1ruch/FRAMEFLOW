@@ -1,3 +1,4 @@
+import { studioKey } from "../model/api";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { preparePhotos, type Scene } from "../happywan/scene";
@@ -85,6 +86,7 @@ export function useGeneration(user: string, settings?: Settings) {
   useEffect(() => {
     if (!job) return;
     if (!active) {
+      void cache.invalidateQueries({ queryKey: studioKey });
       void cache.invalidateQueries({ queryKey: balanceKey(user) });
       void cache.invalidateQueries({ queryKey: connectionKey(user) });
       return;
@@ -103,7 +105,7 @@ export function useGeneration(user: string, settings?: Settings) {
     signature && estimate?.signature === signature ? estimate : undefined;
   const price = current?.price;
   const blocked = !!active || waiting || sending || !price;
-  async function submit(prompt: string, scene?: Scene) {
+  async function submit(shotID: string, prompt: string, scene?: Scene) {
     if (!user || blocked || lock.current || !settings || !price) return;
     lock.current = true;
     setSending(true);
@@ -128,6 +130,7 @@ export function useGeneration(user: string, settings?: Settings) {
         prompt,
         media,
         id,
+        shot_id: shotID,
         confirmed_micro_usd: price,
       });
       if (result.id !== id) throw Error();
@@ -152,6 +155,7 @@ export function useGeneration(user: string, settings?: Settings) {
         retry();
       } else setWaiting(true);
     } finally {
+      if (id) await cache.invalidateQueries({ queryKey: studioKey });
       setSending(false);
       lock.current = false;
     }

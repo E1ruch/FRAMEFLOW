@@ -18,6 +18,7 @@ import (
 // Job is a local, durable receipt, written before any paid POST. It contains
 // neither the API key nor prompt, media, signed URLs, or provider error body.
 type Job struct {
+	ShotID            string    `json:"shot_id,omitempty"`
 	Provider          string    `json:"provider,omitempty"`
 	Model             string    `json:"model,omitempty"`
 	GenerationID      string    `json:"generation_id,omitempty"`
@@ -43,6 +44,9 @@ func (j Job) Terminal() bool {
 }
 
 type Workflow struct {
+	BindShot   func(context.Context, string, string, Request, func() error) error
+	OnTerminal func(Job)
+
 	Client             *Client
 	Dir                string
 	DailyLimitMicroUSD int64
@@ -151,7 +155,13 @@ func (w *Workflow) save(j Job) error {
 	if err = os.Rename(f.Name(), w.path(j.ID)); err != nil {
 		return err
 	}
-	return syncDir(w.Dir)
+	if err = syncDir(w.Dir); err != nil {
+		return err
+	}
+	if j.ShotID != "" && j.Terminal() && w.OnTerminal != nil {
+		w.OnTerminal(j)
+	}
+	return nil
 }
 
 // Receipts are atomically replaced, so readers do not need the exclusive
@@ -215,6 +225,12 @@ func (w *Workflow) OpenResult(id string) (*os.File, os.FileInfo, error) {
 // receipt is committed first. If the process crashes before or after sending,
 // the receipt remains blocking: there is no automatic repost.
 func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMicroUSD int64) (Job, error) {
+	return w.submit(ctx, id, r, confirmedMicroUSD, "")
+}
+func (w *Workflow) submit(ctx context.Context, id string, r Request, confirmedMicroUSD int64, shot string) (Job, error) {
+	if shot != "" && (w.BindShot == nil || !taskIDPattern.MatchString(shot)) {
+		return Job{}, errors.New("unsupported shot")
+	}
 	if w.Client == nil || !taskIDPattern.MatchString(id) {
 		return Job{}, errors.New("client and valid local job ID required")
 	}
@@ -236,10 +252,10 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 	}
 	defer release(lock)
 	if existing, err := w.read(id); err == nil {
-		if existing.RequestHash != hash || existing.Endpoint != w.Client.endpoint {
+		if existing.ShotID != shot || existing.RequestHash != hash || existing.Endpoint != w.Client.endpoint {
 			return Job{}, errors.New("job ID already used for a different request")
 		}
-		if w.Client.router && existing.TaskID == "" && !existing.Terminal() && existing.Scope == w.Client.scope() && w.clock().Sub(existing.Created) >= 0 && w.clock().Sub(existing.Created) < 24*time.Hour && existing.EstimatedMicroUSD == confirmedMicroUSD {
+		if shot == "" && w.Client.router && existing.TaskID == "" && !existing.Terminal() && existing.Scope == w.Client.scope() && w.clock().Sub(existing.Created) >= 0 && w.clock().Sub(existing.Created) < 24*time.Hour && existing.EstimatedMicroUSD == confirmedMicroUSD {
 			return w.send(ctx, existing, r, false)
 		}
 		return existing, nil
@@ -278,11 +294,22 @@ func (w *Workflow) Submit(ctx context.Context, id string, r Request, confirmedMi
 	if cost > w.DailyLimitMicroUSD-today {
 		return Job{}, errors.New("daily estimate limit reached")
 	}
-	j := Job{ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now, Provider: w.Client.provider(), Model: r.Model}
+	j := Job{ShotID: shot, ID: id, Endpoint: w.Client.endpoint, RequestHash: hash, Status: "sending", EstimatedMicroUSD: cost, Created: now, Provider: w.Client.provider(), Model: r.Model}
 	if w.Client.router {
 		j.Scope = w.Client.scope()
 	}
-	if err = w.save(j); err != nil {
+	if shot != "" {
+		if err = w.BindShot(ctx, shot, id, r, func() error { return w.save(j) }); err != nil {
+			// If the DB commit was uncertain, no provider request was made.
+			if _, e := w.read(id); e == nil {
+				j.Status = "failed"
+				zero := 0.0
+				j.ActualCost = &zero
+				_ = w.save(j)
+			}
+			return Job{}, errors.New("unsupported shot")
+		}
+	} else if err = w.save(j); err != nil {
 		return Job{}, err
 	}
 	return w.send(ctx, j, r, true)

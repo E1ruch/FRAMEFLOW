@@ -7,6 +7,7 @@ export type Input = {
   Refs: number[];
 };
 export type Take = {
+  VideoStatus?: string;
   ID: string;
   Input: Input;
   File: string;

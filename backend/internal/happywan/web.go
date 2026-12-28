@@ -263,6 +263,7 @@ type webQuote struct {
 	Model             string `json:"model"`
 }
 type webJob struct {
+	ShotID            string     `json:"shot_id,omitempty"`
 	Provider          string     `json:"provider"`
 	Model             string     `json:"model"`
 	GenerationID      string     `json:"generation_id,omitempty"`
@@ -280,7 +281,7 @@ type webJob struct {
 }
 
 func expose(j Job) webJob {
-	value := webJob{ID: j.ID, Status: j.Status, TaskID: j.TaskID, RequestID: j.RequestID, EstimatedMicroUSD: j.EstimatedMicroUSD, Created: j.Created, Output: j.Output, UsageDuration: j.UsageDuration, LastError: j.LastError}
+	value := webJob{ShotID: j.ShotID, ID: j.ID, Status: j.Status, TaskID: j.TaskID, RequestID: j.RequestID, EstimatedMicroUSD: j.EstimatedMicroUSD, Created: j.Created, Output: j.Output, UsageDuration: j.UsageDuration, LastError: j.LastError}
 	value.Provider = j.Provider
 	if value.Provider == "" {
 		value.Provider = "happywan"
@@ -329,6 +330,7 @@ func (w *Web) submit(out http.ResponseWriter, r *http.Request) {
 		webInput
 		ID        string `json:"id"`
 		Confirmed int64  `json:"confirmed_micro_usd"`
+		ShotID    string `json:"shot_id,omitempty"`
 	}
 	if !decode(out, r, &v) || !taskIDPattern.MatchString(v.ID) {
 		fail(out, 400, "Некорректные параметры генерации")
@@ -345,7 +347,7 @@ func (w *Web) submit(out http.ResponseWriter, r *http.Request) {
 	// The provider HTTP request is bounded independently by Client timeout.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 35*time.Second)
 	defer cancel()
-	j, err := flow.Submit(ctx, v.ID, req, v.Confirmed)
+	j, err := flow.submit(ctx, v.ID, req, v.Confirmed, v.ShotID)
 	if err != nil {
 		if j.ID == "" && (strings.Contains(err.Error(), "exact cost confirmation") || strings.Contains(err.Error(), "unsupported") || strings.Contains(err.Error(), "invalid frame") || strings.Contains(err.Error(), "price unavailable")) {
 			fail(out, 400, "Проверьте параметры и подтвердите актуальную стоимость")

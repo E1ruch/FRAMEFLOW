@@ -1,0 +1,77 @@
+package studio
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// QueueVideo reserves a position in the authenticated shot. Only the account
+// video worker processes these jobs. Their cost never enters the demo wallet.
+func (db *Store) QueueVideo(ctx context.Context, account, shot, id, model, prompt, ratio string, receipt func() error) error {
+	profile := db.Cluster.Prefix + "account:" + account
+	tx, err := db.Cluster.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var position int
+	if err = tx.QueryRow(ctx, `SELECT 1 FROM studio.profiles p JOIN studio.shots s ON s.profile=p.id
+ WHERE p.id=$1 AND s.id=$2 FOR UPDATE OF p`, profile, shot).Scan(&position); err != nil {
+		return err
+	}
+	if err = tx.QueryRow(ctx, "SELECT COALESCE(MAX(position),-1)+1 FROM studio.jobs WHERE profile=$1 AND shot_id=$2", profile, shot).Scan(&position); err != nil {
+		return err
+	}
+	format := "wide"
+	if ratio == "9:16" || ratio == "3:4" {
+		format = "tall"
+	}
+	b := changes{profile: profile}
+	b.job(shot, Take{ID: id, File: "video-" + id + ".mp4", Input: Input{Model: model, Prompt: prompt, Format: format}, Due: time.Now().UnixMilli()}, position, false, 0)
+	b.Queue("UPDATE studio.profiles SET revision=revision+1 WHERE id=$1", profile)
+	if err = b.flush(ctx, tx); err != nil {
+		return err
+	}
+	if err = receipt(); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Repeat delivery cannot reselect an older take after a manual selection.
+func (db *Store) FinishVideo(ctx context.Context, account, shot, id string, success bool) error {
+	profile := db.Cluster.Prefix + "account:" + account
+	tx, err := db.Cluster.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT id FROM studio.profiles WHERE id=$1 FOR UPDATE", profile); err != nil {
+		return err
+	}
+	status := "failed"
+	if success {
+		status = "succeeded"
+	}
+	var file string
+	err = tx.QueryRow(ctx, `UPDATE studio.jobs SET status=$4,due_ms=0 WHERE profile=$1 AND shot_id=$2 AND id=$3 AND status='queued' AND sample_file=$5 RETURNING sample_file`, profile, shot, id, status, "video-"+id+".mp4").Scan(&file)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	b := changes{profile: profile}
+	if success {
+		b.Queue("UPDATE studio.takes SET selected=false WHERE profile=$1 AND shot_id=$2 AND selected", profile, shot)
+		b.Queue("INSERT INTO studio.takes(profile,shot_id,job_id,file_name,selected) VALUES($1,$2,$3,$4,true)", profile, shot, id, file)
+	}
+	b.Queue("UPDATE studio.profiles SET revision=revision+1 WHERE id=$1", profile)
+	if err = b.flush(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

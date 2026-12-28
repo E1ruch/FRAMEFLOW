@@ -251,7 +251,7 @@ export function HappyWanWorkspace({accountID,onUnauthorized,account=false,scene,
       </header>
       <main className={styles.main}>
         <div className={styles.title}>
-          <div><h1>Генерация видео</h1><p>{account?"Результаты сохраняются в вашей истории видео, отдельно от кадров сериала.":"Подключение провайдера и стоимость запросов"}</p></div>
+          <div><h1>Генерация видео</h1><p>{account?"Здесь хранятся все видео. Запуски из студии также сохраняются в дублях исходного кадра.":"Подключение провайдера и стоимость запросов"}</p></div>
           {!account&&<div className={styles.providers} role="group" aria-label="Провайдер видео">
             {providers.map(p=><Button key={p.id} aria-pressed={p.id===providerID} disabled={!!busy} onClick={()=>switchProvider(p.id)}>{names[p.id]}</Button>)}
           </div>}

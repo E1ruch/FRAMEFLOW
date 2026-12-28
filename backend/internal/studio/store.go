@@ -29,11 +29,12 @@ type Input struct {
 	Refs                  []int
 }
 type Take struct {
-	ID, File string
-	Input    Input
-	Cost     int
-	Due      int64
-	Failed   bool
+	VideoStatus string `json:",omitempty"`
+	ID, File    string
+	Input       Input
+	Cost        int
+	Due         int64
+	Failed      bool
 }
 type Shot struct {
 	ID, Selected string
@@ -201,7 +202,7 @@ func (s *State) apply(c Command, delay time.Duration) (string, error) {
 					} else if m.Kind == "voice" {
 						f = "voice.mp3"
 					}
-					t := Take{id(), f, v, m.Price, due, false}
+					t := Take{ID: id(), File: f, Input: v, Cost: m.Price, Due: due}
 					s.post("Резерв", t.ID, -m.Price, m.Price)
 					h.Takes = append(h.Takes, t)
 				}
